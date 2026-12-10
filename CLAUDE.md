@@ -44,7 +44,13 @@ Each tool is a `ToolDef` (`src/tools/types.ts`), a discriminated union on `kind`
 - `tsconfig.build.json` builds `src` only; `tsconfig.json` typechecks tests and scripts.
 - `test/tools/read-devices.test.ts` and `test/tools/enum-doc-sync.test.ts` parse `docs/apple-api-reference.md`.
 
+## Desktop bundle (.mcpb)
+
+- `mcpb/manifest.json` (manifest_version 0.3) is the Claude Desktop bundle manifest. Its name, version, license, author, homepage, repository, node runtime, user_config and env keys mirror `package.json`, `.claude-plugin/plugin.json`, `.mcp.json` and `src/config.ts`; `test/mcpb.test.ts` keeps them in sync, so bump the manifest version with package.json.
+- `npm run pack:mcpb` builds and packs `dist/abm-mcp-<version>.mcpb` from an allow-list (manifest, `dist/index.js`, LICENSE, THIRD_PARTY_NOTICES, README.md) via `scripts/pack-mcpb.ts`. The .mcpb is not committed.
+
 ## Commands
 
 - `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`, `npm run format` (prettier write), `npx prettier --check .`
+- `npm run pack:mcpb` builds the Claude Desktop bundle into `dist/`.
 - `npm run smoke:live` is manual and needs `ABM_KEY_ID`.

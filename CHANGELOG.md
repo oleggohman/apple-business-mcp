@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Claude Desktop bundle: `npm run pack:mcpb` writes `dist/abm-mcp-<version>.mcpb` (manifest in `mcpb/manifest.json`), installable from Settings > Extensions with a credentials form. Writes stay off unless enabled in the form.
+
 ## 2.0.0 - 2026-12-10
 
 - Installable as a Claude Code plugin (`apple-business`, marketplace `oleggohman/cc-things`). `npm run build` now bundles `src/index.ts` with esbuild into one self-contained `dist/index.js`, which is committed; `npm run check:dist` fails when it is stale. Writes stay off unless enabled in the plugin settings.

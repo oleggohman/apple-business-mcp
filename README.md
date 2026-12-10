@@ -36,6 +36,17 @@ Claude Code asks for these settings when you enable the plugin:
 
 Writes are off by default: the plugin starts read-only, and destructive operations additionally need `confirm: true` on each call (see the safety model).
 
+## Install in Claude Desktop (.mcpb)
+
+Claude Desktop chat does not load local servers from a Claude Code plugin marketplace, so for Desktop build an MCP Bundle instead. It holds the same self-contained `dist/index.js` and needs only Node.js 20 or newer.
+
+```bash
+npm install
+npm run pack:mcpb
+```
+
+This writes `dist/abm-mcp-<version>.mcpb`. In Claude Desktop open Settings > Extensions, drag the file in and fill in the form. The fields are the same as in the plugin settings table above; `private_key_path` is picked with a file chooser. Writes stay off unless you turn on `allow_writes` (and `allow_destructive` for destructive operations).
+
 ## Configuration
 
 | Variable                | Required | Description                                                                                                                                                    |
@@ -54,7 +65,7 @@ There is no implicit `.env` loading from the working directory. `ABM_ALLOW_WRITE
 
 Env file values are single-line `KEY=VALUE` pairs. Inside double quotes `\n` becomes a newline, so an inline key can be written as `ABM_PRIVATE_KEY_PEM="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n"`.
 
-### Claude Desktop
+### Claude Desktop (manual JSON config)
 
 ```json
 {

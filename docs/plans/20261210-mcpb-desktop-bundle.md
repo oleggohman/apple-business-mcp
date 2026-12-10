@@ -104,10 +104,10 @@
 - [x] full check: `npm test && npm run lint && npm run typecheck && npm run build && npx prettier --check . && npm run check:dist`
 
 ### Task 4: [Final] Update documentation
-- [ ] README: new "Install in Claude Desktop (.mcpb)" section next to "Install as Claude Code plugin" (run `npm run pack:mcpb`, Settings > Extensions, drag in, fill the form, writes stay off unless toggled; reuse the settings table); rename the existing `### Claude Desktop` to "Claude Desktop (manual JSON config)"
-- [ ] CLAUDE.md: manifest location, `pack:mcpb`, field sources kept in sync by `test/mcpb.test.ts`
-- [ ] CHANGELOG: entry under an `Unreleased` heading (version bump decided at release)
-- [ ] move this plan to `docs/plans/completed/`
+- [x] README: new "Install in Claude Desktop (.mcpb)" section next to "Install as Claude Code plugin" (run `npm run pack:mcpb`, Settings > Extensions, drag in, fill the form, writes stay off unless toggled; reuse the settings table); rename the existing `### Claude Desktop` to "Claude Desktop (manual JSON config)"
+- [x] CLAUDE.md: manifest location, `pack:mcpb`, field sources kept in sync by `test/mcpb.test.ts`
+- [x] CHANGELOG: entry under an `Unreleased` heading (version bump decided at release)
+- [x] move this plan to `docs/plans/completed/` (skipped - the harness moves the plan after all phases)
 
 ## Post-Completion
 **Manual verification**
