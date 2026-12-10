@@ -22,7 +22,7 @@ npx -y abm-mcp
 | `ABM_KEY_ID`            | yes      | Key id of the API key                                                                                                                                          |
 | `ABM_PRIVATE_KEY_PATH`  | one of   | Path to the EC private key (`~` is expanded)                                                                                                                   |
 | `ABM_PRIVATE_KEY_PEM`   | one of   | The private key inline, as PEM                                                                                                                                 |
-| `ABM_SCOPE`             | no       | `business.api` (default) or `school.api`; any other value registers no tools                                                                                   |
+| `ABM_SCOPE`             | no       | `business.api` (default) or `school.api`; any other value: the server refuses to start                                                                         |
 | `ABM_API_HOST`          | no       | Override the API host (trailing slash trimmed). Defaults: `https://api-business.apple.com` for `business.api`, `https://api-school.apple.com` for `school.api` |
 | `ABM_ENV_FILE`          | no       | Env file merged in for credential and scope variables only                                                                                                     |
 | `ABM_ALLOW_WRITES`      | no       | `true`, `1` or `yes` registers the write tools                                                                                                                 |

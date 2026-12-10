@@ -22,9 +22,8 @@ export const DEFAULT_SCOPE = 'business.api';
 
 export interface RuntimeOptions {
   scope: string;
-  /** Resolved API host (no trailing slash); undefined when hostError is set. */
-  host?: string;
-  hostError?: string;
+  /** Resolved API host (no trailing slash). */
+  host: string;
   /** Set when ABM_ENV_FILE could not be read at startup; reported on the first API call. */
   envFileError?: string;
   allowWrites: boolean;
@@ -105,7 +104,10 @@ function parseBool(value: string | undefined): boolean {
   return ['true', '1', 'yes'].includes((value ?? '').trim().toLowerCase());
 }
 
-/** Never throws; used at startup to choose tools. */
+/**
+ * Used at startup to choose tools. Throws ABMConfigError only for an unknown
+ * ABM_SCOPE; an unreadable ABM_ENV_FILE is recorded in envFileError instead.
+ */
 export function loadRuntimeOptions(env: Env, read: FileReader = defaultReader): RuntimeOptions {
   let merged = env;
   let envFileError: string | undefined;
@@ -116,29 +118,29 @@ export function loadRuntimeOptions(env: Env, read: FileReader = defaultReader): 
     envFileError = (e as Error).message;
   }
   const scope = (merged.ABM_SCOPE ?? '').trim() || DEFAULT_SCOPE;
+  const defaultHost = SCOPE_HOSTS[scope];
+  if (!defaultHost) {
+    throw new ABMConfigError(
+      `Unknown ABM_SCOPE '${scope}'; allowed scopes: ${Object.keys(SCOPE_HOSTS).join(', ')}`,
+    );
+  }
   const override = (merged.ABM_API_HOST ?? '').trim().replace(/\/+$/, '');
   const options: RuntimeOptions = {
     scope,
+    host: override || defaultHost,
     allowWrites: parseBool(env.ABM_ALLOW_WRITES),
     allowDestructive: parseBool(env.ABM_ALLOW_DESTRUCTIVE),
   };
   if (envFileError) options.envFileError = envFileError;
-  const host = override || SCOPE_HOSTS[scope];
-  if (host) {
-    options.host = host;
-  } else {
-    options.hostError = `Unknown scope '${scope}'; set ABM_API_HOST explicitly or use one of: ${Object.keys(SCOPE_HOSTS).join(', ')}`;
-  }
   return options;
 }
 
-/** Returns the resolved API host or throws the configuration problem found at startup. */
+/** Returns the resolved API host or throws the env file problem found at startup. */
 export function requireHost(options: RuntimeOptions): string {
   if (options.envFileError) {
     // Scope and host may live in that file, so the startup choice cannot be trusted.
     throw new ABMConfigError(`${options.envFileError} (fix ABM_ENV_FILE and restart the server)`);
   }
-  if (!options.host) throw new ABMConfigError(options.hostError ?? 'Unresolved API host');
   return options.host;
 }
 

@@ -120,16 +120,28 @@ describe('loadRuntimeOptions', () => {
     });
   });
 
-  it('unknown scope without host gives hostError and never throws', () => {
-    const o = loadRuntimeOptions({ ABM_SCOPE: 'weird.api' });
-    expect(o.host).toBeUndefined();
-    expect(o.hostError).toContain('weird.api');
+  it('unknown scope throws ABMConfigError naming the allowed scopes', () => {
+    const run = () => loadRuntimeOptions({ ABM_SCOPE: 'weird.api' });
+    expect(run).toThrow(ABMConfigError);
+    expect(run).toThrow(/weird\.api/);
+    expect(run).toThrow(/business\.api, school\.api/);
   });
 
-  it('unknown scope with host override is fine', () => {
-    const o = loadRuntimeOptions({ ABM_SCOPE: 'weird.api', ABM_API_HOST: 'https://h.test' });
-    expect(o.host).toBe('https://h.test');
-    expect(o.hostError).toBeUndefined();
+  it('unknown scope is rejected even with a host override', () => {
+    expect(() =>
+      loadRuntimeOptions({ ABM_SCOPE: 'weird.api', ABM_API_HOST: 'https://h.test' }),
+    ).toThrow(ABMConfigError);
+  });
+
+  it('rejects an unknown scope that comes from ABM_ENV_FILE', () => {
+    const file = tmpFile('.env', 'ABM_SCOPE=weird.api\n');
+    expect(() => loadRuntimeOptions({ ABM_ENV_FILE: file })).toThrow(/weird\.api/);
+  });
+
+  it('host override applies to a known scope', () => {
+    expect(
+      loadRuntimeOptions({ ABM_SCOPE: 'school.api', ABM_API_HOST: 'https://h.test/' }),
+    ).toMatchObject({ scope: 'school.api', host: 'https://h.test' });
   });
 
   it.each(['true', '1', 'yes', 'TRUE', ' Yes '])('parses %j as true', (v) => {
@@ -178,9 +190,8 @@ describe('loadRuntimeOptions', () => {
     expect(() => requireHost(o)).toThrow(/\/nonexistent\/abm\/\.env/);
   });
 
-  it('requireHost returns the host or throws the hostError', () => {
+  it('requireHost returns the resolved host', () => {
     expect(requireHost(loadRuntimeOptions({}))).toBe('https://api-business.apple.com');
-    expect(() => requireHost(loadRuntimeOptions({ ABM_SCOPE: 'weird.api' }))).toThrow(/weird\.api/);
   });
 
   it('loadCredentials still reports an unreadable ABM_ENV_FILE', () => {

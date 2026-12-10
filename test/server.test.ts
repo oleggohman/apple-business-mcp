@@ -3,7 +3,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import type { Env } from '../src/config.js';
+import { ABMConfigError, type Env } from '../src/config.js';
 import { createServer } from '../src/server.js';
 import type { ToolDef } from '../src/tools/types.js';
 
@@ -136,16 +136,10 @@ describe('createServer', () => {
     expect(reads).toBe(2);
   });
 
-  it('unknown scope without a host: a call reports configuration_error naming the scope', async () => {
-    const weird: ToolDef = { ...readTool, scopes: ['weird.api'] };
-    const s = await connectServer({ ...CREDS, ABM_SCOPE: 'weird.api' }, undefined, {
-      defs: [weird],
-    });
-    expect(await s.names()).toEqual(['get_thing']);
-    const res = await s.call('get_thing');
-    expect(res.isError).toBe(true);
-    expect(res.json.error).toBe('configuration_error');
-    expect(res.json.message).toContain('weird.api');
+  it('unknown scope: createServer throws ABMConfigError naming the allowed scopes', () => {
+    const create = () => createServer({ ...CREDS, ABM_SCOPE: 'weird.api' });
+    expect(create).toThrow(ABMConfigError);
+    expect(create).toThrow(/weird\.api.*business\.api, school\.api/);
   });
 
   it('starts with an unreadable ABM_ENV_FILE and reports it as configuration_error on call', async () => {

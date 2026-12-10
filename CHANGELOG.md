@@ -9,6 +9,7 @@
 - Apple School Manager scope (`school.api`) registers only the supported subset.
 - Behaviour change: error results now carry `isError: true`.
 - Behaviour change: no implicit `.env` loading from the working directory. Use `ABM_ENV_FILE` (credential and scope variables only).
+- Behaviour change: an unknown `ABM_SCOPE` (anything other than `business.api` or `school.api`) makes the server refuse to start with an error on stderr naming the allowed scopes. `ABM_API_HOST` still overrides the host of a known scope.
 - Credentials are loaded lazily on the first API call, so the server starts without them.
 - Added `npm run smoke:live`, a read-only live check (needs `ABM_KEY_ID`).
 - Tool arguments are strict: unknown arguments and non-boolean `dry_run` / `confirm` values are rejected with `validation_error`.
