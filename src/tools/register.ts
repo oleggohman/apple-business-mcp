@@ -5,7 +5,7 @@ import type { ABMClient } from '../client.js';
 import { ABMConfigError, type RuntimeOptions } from '../config.js';
 import { ABMAPIError, ToolValidationError } from '../errors.js';
 import { redact } from '../redact.js';
-import type { ToolDef } from './types.js';
+import type { DestructiveToolDef, MixedToolDef, RequestToolDef, ToolDef } from './types.js';
 
 export type ClientFactory = () => ABMClient;
 
@@ -53,7 +53,7 @@ function isEnabled(def: ToolDef, options: RuntimeOptions): boolean {
 
 /** Tools that expose the `confirm` argument. */
 function hasConfirm(def: ToolDef): boolean {
-  return def.kind === 'destructive' || def.isDestructive !== undefined;
+  return def.kind === 'destructive' || (def.kind === 'write' && def.isDestructive !== undefined);
 }
 
 function publicSchema(def: ToolDef) {
@@ -164,11 +164,12 @@ async function callTool(
     return fail({ error: 'validation_error', message: formatIssues(parsed.error) });
   const args = parsed.data;
 
-  if (def.kind === 'read') return ok(await run(def, args, clientFactory));
+  if (def.kind === 'read') return ok(await def.handler(args, clientFactory()));
 
   if (dryRun === true) return ok({ dry_run: true, ...(redact(spec(def, args)) as object) });
 
-  if (def.kind === 'destructive' || def.isDestructive?.(args)) {
+  const destructive = destructiveDef(def, args);
+  if (destructive) {
     if (!options.allowDestructive) {
       return fail({
         error: 'destructive_disabled',
@@ -178,19 +179,31 @@ async function callTool(
     if (confirm !== true) {
       return fail({
         error: 'confirmation_required',
-        message: `${def.describeEffect?.(args) ?? `${def.name} is destructive`}. Call again with confirm: true to proceed (or dry_run: true to preview).`,
+        message: `${destructive.describeEffect(args)}. Call again with confirm: true to proceed (or dry_run: true to preview).`,
       });
     }
   }
   return ok(await run(def, args, clientFactory));
 }
 
-function spec(def: ToolDef, args: unknown) {
-  if (!def.buildRequest) throw new Error(`Write tool ${def.name} has no buildRequest`);
+/** The def when this call is destructive (so it has describeEffect), else undefined. */
+function destructiveDef(
+  def: RequestToolDef,
+  args: unknown,
+): DestructiveToolDef | MixedToolDef | undefined {
+  if (def.kind === 'destructive') return def;
+  return def.isDestructive !== undefined && def.isDestructive(args) ? def : undefined;
+}
+
+function spec(def: RequestToolDef, args: unknown) {
   return def.buildRequest(args);
 }
 
-async function run(def: ToolDef, args: unknown, clientFactory: ClientFactory): Promise<unknown> {
+async function run(
+  def: RequestToolDef,
+  args: unknown,
+  clientFactory: ClientFactory,
+): Promise<unknown> {
   const client = clientFactory();
   if (def.handler) return def.handler(args, client);
   const { method, path, query, body } = spec(def, args);

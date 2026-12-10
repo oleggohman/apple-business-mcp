@@ -68,15 +68,15 @@ export function relationTool(def: {
   key: string;
   idDescription: string;
 }): ToolDef<Record<string, unknown> & { limit: number }> {
+  const idField: Record<string, z.ZodString> = {
+    [def.idArg]: z.string().min(1).describe(def.idDescription),
+  };
   return {
     name: def.name,
     description: def.description,
     kind: 'read',
     scopes: BUSINESS,
-    inputSchema: z.object({
-      [def.idArg]: z.string().min(1).describe(def.idDescription),
-      limit: limitSchema(0, 'ids'),
-    }) as unknown as z.ZodType<Record<string, unknown> & { limit: number }>,
+    inputSchema: z.object({ ...idField, limit: limitSchema(0, 'ids') }),
     handler: async (args, client) => {
       const id = String(args[def.idArg]);
       return {

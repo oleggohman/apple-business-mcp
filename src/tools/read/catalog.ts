@@ -50,4 +50,4 @@ export const catalogReadTools: ToolDef[] = [
     },
     (a) => `/v1/packages/${enc(a.package_id)}`,
   ),
-] as ToolDef[];
+];

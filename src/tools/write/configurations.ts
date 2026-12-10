@@ -61,11 +61,7 @@ const profileFields = {
     .describe('Profile file name, e.g. Settings.mobileconfig (required with profile_base64).'),
 };
 
-interface ProfileArgs {
-  profile_path?: string;
-  profile_base64?: string;
-  filename?: string;
-}
+type ProfileArgs = z.infer<z.ZodObject<typeof profileFields>>;
 
 /** Resolves the profile inputs to Apple's customSettingsValues, or undefined when none given. */
 function customSettings(args: ProfileArgs): Record<string, string> | undefined {
@@ -77,24 +73,20 @@ function customSettings(args: ProfileArgs): Record<string, string> | undefined {
   return file && { configurationProfile: file.base64, filename: file.name };
 }
 
-interface CreateArgs extends ProfileArgs {
-  name: string;
-  type: (typeof CONFIGURATION_TYPES)[number];
-  platforms?: (typeof PLATFORMS)[number][];
-}
+const createSchema = z.object({
+  name: z.string().min(1).describe('Configuration name.'),
+  type: z.enum(CONFIGURATION_TYPES).describe('Configuration type.'),
+  platforms,
+  ...profileFields,
+});
 
-const createConfiguration: ToolDef<CreateArgs> = {
+const createConfiguration: ToolDef<z.infer<typeof createSchema>> = {
   name: 'create_configuration',
   description:
     'Create a configuration. CUSTOM_SETTING and CUSTOM_PROFILE require a profile (profile_path, or profile_base64 + filename); other types accept one optionally.',
   kind: 'write',
   scopes: BUSINESS,
-  inputSchema: z.object({
-    name: z.string().min(1).describe('Configuration name.'),
-    type: z.enum(CONFIGURATION_TYPES).describe('Configuration type.'),
-    platforms,
-    ...profileFields,
-  }),
+  inputSchema: createSchema,
   buildRequest(args): RequestSpec {
     const settings = customSettings(args);
     if (PROFILE_TYPES.has(args.type) && !settings) {
@@ -111,24 +103,20 @@ const createConfiguration: ToolDef<CreateArgs> = {
   },
 };
 
-interface UpdateArgs extends ProfileArgs {
-  configuration_id: string;
-  name?: string;
-  platforms?: (typeof PLATFORMS)[number][];
-}
+const updateSchema = z.object({
+  configuration_id: configurationId,
+  name: z.string().min(1).optional().describe('New name.'),
+  platforms,
+  ...profileFields,
+});
 
-const updateConfiguration: ToolDef<UpdateArgs> = {
+const updateConfiguration: ToolDef<z.infer<typeof updateSchema>> = {
   name: 'update_configuration',
   description:
     'Update a configuration: rename it, change its platforms, or replace its profile (profile_path, or profile_base64 + filename). Only given fields change.',
   kind: 'write',
   scopes: BUSINESS,
-  inputSchema: z.object({
-    configuration_id: configurationId,
-    name: z.string().min(1).optional().describe('New name.'),
-    platforms,
-    ...profileFields,
-  }),
+  inputSchema: updateSchema,
   buildRequest(args): RequestSpec {
     const settings = customSettings(args);
     const attributes: Record<string, unknown> = {};
@@ -165,4 +153,4 @@ export const configurationWriteTools: ToolDef[] = [
   createConfiguration,
   updateConfiguration,
   deleteConfiguration,
-] as ToolDef[];
+];

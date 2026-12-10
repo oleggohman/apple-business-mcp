@@ -49,4 +49,4 @@ export const blueprintReadTools: ToolDef[] = [
   blueprintRel('list_blueprint_package_ids', 'packages', 'packages', 'package'),
   blueprintRel('list_blueprint_user_group_ids', 'userGroups', 'userGroups', 'user-group'),
   blueprintRel('list_blueprint_user_ids', 'users', 'users', 'user'),
-] as ToolDef[];
+];

@@ -164,4 +164,4 @@ export const deviceReadTools: ToolDef[] = [
     },
     (a) => `/v1/mdmCommandExecutions/${enc(a.command_execution_id)}`,
   ),
-] as ToolDef[];
+];

@@ -10,7 +10,7 @@ import {
 } from '../src/config.js';
 import { createClient } from '../src/server.js';
 import { ALL_TOOLS } from '../src/tools/index.js';
-import type { ToolDef } from '../src/tools/types.js';
+import type { ReadToolDef, RequestToolDef, ToolDef } from '../src/tools/types.js';
 
 /** Raised when the smoke run must not start (unsafe environment). */
 export class SmokeRefusalError extends Error {
@@ -59,15 +59,27 @@ function tool(name: string): ToolDef {
   return def;
 }
 
+function readTool(name: string): ReadToolDef {
+  const def = tool(name);
+  if (def.kind !== 'read') throw new Error(`Not a read tool: ${name}`);
+  return def;
+}
+
+function requestTool(name: string): RequestToolDef {
+  const def = tool(name);
+  if (def.kind === 'read') throw new Error(`Not a write tool: ${name}`);
+  return def;
+}
+
 /** Runs a read tool and returns only how many items its first list holds. */
 async function countOf(
   name: string,
   args: Record<string, unknown>,
   client: ABMClient,
 ): Promise<number> {
-  const def = tool(name);
+  const def = readTool(name);
   const parsed = def.inputSchema.parse(args);
-  const result = (await def.handler!(parsed, client)) as Record<string, unknown>;
+  const result = (await def.handler(parsed, client)) as Record<string, unknown>;
   const list = Object.values(result).find(Array.isArray);
   return Array.isArray(list) ? list.length : 0;
 }
@@ -89,8 +101,8 @@ export async function runSmoke(env: Env, opts: SmokeOptions = {}): Promise<Smoke
   const blueprints = await countOf('list_blueprints', { limit: 5 }, client);
 
   // Build only; the request is never sent.
-  const activity = tool('create_device_activity');
-  const spec = activity.buildRequest!(
+  const activity = requestTool('create_device_activity');
+  const spec = activity.buildRequest(
     activity.inputSchema.parse({
       activity_type: 'ASSIGN_DEVICES',
       serial_numbers: ['SMOKE-DRY-RUN'],

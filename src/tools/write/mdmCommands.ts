@@ -53,21 +53,6 @@ const APPLICABLE: Record<string, readonly ParamArg[]> = {
   PLAY_LOST_MODE_SOUND: [],
 };
 
-interface Args {
-  command_type: (typeof COMMAND_TYPES)[number];
-  serial_numbers: string[];
-  channel: string;
-  message?: string;
-  phone_number?: string;
-  footnote?: string;
-  new_password?: string;
-  current_password?: string;
-  password?: string;
-  preserve_data_plan?: boolean;
-  disallow_proximity_setup?: boolean;
-  key_type?: string;
-}
-
 const inputSchema = z.object({
   command_type: z
     .enum(COMMAND_TYPES)
@@ -111,6 +96,8 @@ const inputSchema = z.object({
   key_type: z.string().optional().describe('FileVault key type to rotate. ROTATE_FILE_VAULT_KEY.'),
 });
 
+type Args = z.infer<typeof inputSchema>;
+
 function buildRequest(args: Args): RequestSpec {
   const type = args.command_type;
   const allowed = APPLICABLE[type] ?? [];
@@ -145,11 +132,11 @@ const executeMdmCommand: ToolDef<Args> = {
     'Send a device management command (lock, erase, passcode clear, recovery lock, firmware password, FileVault key rotation, Lost Mode) to up to 100 devices. Everything except DISABLE_LOST_MODE and PLAY_LOST_MODE_SOUND is destructive and needs ABM_ALLOW_DESTRUCTIVE plus confirm: true. A device in Lost Mode rejects other commands (Apple error 12078).',
   kind: 'write',
   scopes: ['business.api'],
-  inputSchema: inputSchema as unknown as z.ZodType<Args>,
+  inputSchema,
   isDestructive: (args) => DESTRUCTIVE_TYPES.has(args.command_type),
   describeEffect: (args) =>
     `${args.command_type} will be sent to ${args.serial_numbers.length} device(s): ${args.serial_numbers.join(', ')}`,
   buildRequest,
 };
 
-export const mdmCommandWriteTools: ToolDef[] = [executeMdmCommand as ToolDef];
+export const mdmCommandWriteTools: ToolDef[] = [executeMdmCommand];

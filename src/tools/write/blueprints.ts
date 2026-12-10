@@ -44,25 +44,25 @@ const RELATIONS: Relation[] = [
 const linkage = (type: string, ids: string[]) => ids.map((id) => ({ type, id }));
 const blueprintId = z.string().min(1).describe('The blueprint id (from list_blueprints).');
 
-interface CreateArgs {
-  name: string;
-  description?: string;
-  [idArg: string]: unknown;
-}
+// One optional id list per relation, keyed by its create_blueprint argument.
+const relationFields: Record<string, z.ZodOptional<z.ZodArray<z.ZodString>>> = Object.fromEntries(
+  RELATIONS.map((r) => [
+    r.createArg,
+    z
+      .array(z.string().min(1))
+      .optional()
+      .describe(`Optional ${r.label} ids to attach when creating.`),
+  ]),
+);
 
 const createSchema = z.object({
   name: z.string().min(1).describe('Blueprint name.'),
   description: z.string().optional().describe('Blueprint description.'),
-  ...Object.fromEntries(
-    RELATIONS.map((r) => [
-      r.createArg,
-      z
-        .array(z.string().min(1))
-        .optional()
-        .describe(`Optional ${r.label} ids to attach when creating.`),
-    ]),
-  ),
+  ...relationFields,
 });
+
+// The per-relation id lists are added to the shape dynamically, hence the index signature.
+type CreateArgs = z.infer<typeof createSchema> & Record<string, unknown>;
 
 const createBlueprint: ToolDef<CreateArgs> = {
   name: 'create_blueprint',
@@ -70,7 +70,7 @@ const createBlueprint: ToolDef<CreateArgs> = {
     'Create a blueprint, optionally attaching initial apps, configurations, devices, packages, user groups and users by id.',
   kind: 'write',
   scopes: BUSINESS,
-  inputSchema: createSchema as unknown as z.ZodType<CreateArgs>,
+  inputSchema: createSchema,
   buildRequest(args): RequestSpec {
     const attributes: Record<string, unknown> = { name: args.name };
     if (args.description !== undefined) attributes.description = args.description;
@@ -85,27 +85,23 @@ const createBlueprint: ToolDef<CreateArgs> = {
   },
 };
 
-interface UpdateArgs {
-  blueprint_id: string;
-  name?: string;
-  description?: string;
-}
+const updateSchema = z
+  .object({
+    blueprint_id: blueprintId,
+    name: z.string().min(1).optional().describe('New name.'),
+    description: z.string().optional().describe('New description.'),
+  })
+  .refine((a) => a.name !== undefined || a.description !== undefined, {
+    message: 'Provide at least one of name or description',
+  });
 
-const updateBlueprint: ToolDef<UpdateArgs> = {
+const updateBlueprint: ToolDef<z.infer<typeof updateSchema>> = {
   name: 'update_blueprint',
   description:
     'Rename a blueprint or change its description. To change linked apps, devices, etc. use the add_blueprint_* / remove_blueprint_* tools.',
   kind: 'write',
   scopes: BUSINESS,
-  inputSchema: z
-    .object({
-      blueprint_id: blueprintId,
-      name: z.string().min(1).optional().describe('New name.'),
-      description: z.string().optional().describe('New description.'),
-    })
-    .refine((a) => a.name !== undefined || a.description !== undefined, {
-      message: 'Provide at least one of name or description',
-    }),
+  inputSchema: updateSchema,
   buildRequest(args): RequestSpec {
     const attributes: Record<string, unknown> = {};
     if (args.name !== undefined) attributes.name = args.name;
@@ -128,12 +124,16 @@ const deleteBlueprint: ToolDef<{ blueprint_id: string }> = {
   buildRequest: (a) => ({ method: 'DELETE', path: `/v1/blueprints/${enc(a.blueprint_id)}` }),
 };
 
-interface LinkArgs {
-  blueprint_id: string;
-  ids: string[];
-}
+const linkSchema = (label: string) =>
+  z.object({
+    blueprint_id: blueprintId,
+    ids: z.array(z.string().min(1)).min(1).describe(`${label} ids.`),
+  });
 
-function linkTool(r: Relation, action: 'add' | 'remove'): ToolDef<LinkArgs> {
+function linkTool(
+  r: Relation,
+  action: 'add' | 'remove',
+): ToolDef<z.infer<ReturnType<typeof linkSchema>>> {
   const adding = action === 'add';
   return {
     name: `${action}_blueprint_${r.kind}`,
@@ -142,10 +142,7 @@ function linkTool(r: Relation, action: 'add' | 'remove'): ToolDef<LinkArgs> {
       : `Detach ${r.label} ids from a blueprint (reversible with add_blueprint_${r.kind}).`,
     kind: 'write',
     scopes: BUSINESS,
-    inputSchema: z.object({
-      blueprint_id: blueprintId,
-      ids: z.array(z.string().min(1)).min(1).describe(`${r.label} ids.`),
-    }),
+    inputSchema: linkSchema(r.label),
     buildRequest: (a) => ({
       method: adding ? 'POST' : 'DELETE',
       path: `/v1/blueprints/${enc(a.blueprint_id)}/relationships/${r.rel}`,
@@ -159,4 +156,4 @@ export const blueprintWriteTools: ToolDef[] = [
   updateBlueprint,
   deleteBlueprint,
   ...RELATIONS.flatMap((r) => [linkTool(r, 'add'), linkTool(r, 'remove')]),
-] as ToolDef[];
+];

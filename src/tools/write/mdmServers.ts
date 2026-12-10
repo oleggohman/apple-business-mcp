@@ -34,11 +34,7 @@ const certificateFields = {
     .describe('Certificate file name (required with certificate_base64).'),
 };
 
-interface CertificateArgs {
-  certificate_path?: string;
-  certificate_base64?: string;
-  certificate_name?: string;
-}
+type CertificateArgs = z.infer<z.ZodObject<typeof certificateFields>>;
 
 /** Resolves the certificate inputs to Apple's MdmServerCertificate, or undefined when none given. */
 function serverCertificate(args: CertificateArgs): { name: string; data: string } | undefined {
@@ -50,22 +46,19 @@ function serverCertificate(args: CertificateArgs): { name: string; data: string 
   return file && { name: file.name, data: file.base64 };
 }
 
-interface CreateArgs extends CertificateArgs {
-  server_name: string;
-  enable_mdm_disown_flag?: boolean;
-}
+const createSchema = z.object({
+  server_name: z.string().min(1).describe('Name of the MDM server.'),
+  enable_mdm_disown_flag: disownFlag,
+  ...certificateFields,
+});
 
-const createMdmServer: ToolDef<CreateArgs> = {
+const createMdmServer: ToolDef<z.infer<typeof createSchema>> = {
   name: 'create_mdm_server',
   description:
     'Create a device management service (MDM server). Needs the server public key certificate: certificate_path, or certificate_base64 + certificate_name.',
   kind: 'write',
   scopes: BUSINESS,
-  inputSchema: z.object({
-    server_name: z.string().min(1).describe('Name of the MDM server.'),
-    enable_mdm_disown_flag: disownFlag,
-    ...certificateFields,
-  }),
+  inputSchema: createSchema,
   buildRequest(args): RequestSpec {
     const certificate = serverCertificate(args);
     if (!certificate) {
@@ -88,29 +81,24 @@ const createMdmServer: ToolDef<CreateArgs> = {
   },
 };
 
-interface UpdateArgs extends CertificateArgs {
-  mdm_server_id: string;
-  server_name?: string;
-  default_product_families?: (typeof PRODUCT_FAMILIES)[number][];
-  enable_mdm_disown_flag?: boolean;
-}
+const updateSchema = z.object({
+  mdm_server_id: mdmServerId,
+  server_name: z.string().min(1).optional().describe('New name.'),
+  default_product_families: z
+    .array(z.enum(PRODUCT_FAMILIES))
+    .optional()
+    .describe('Product families assigned to this server by default.'),
+  enable_mdm_disown_flag: disownFlag,
+  ...certificateFields,
+});
 
-const updateMdmServer: ToolDef<UpdateArgs> = {
+const updateMdmServer: ToolDef<z.infer<typeof updateSchema>> = {
   name: 'update_mdm_server',
   description:
     'Update a device management service: rename it, change default product families, the disown flag, or replace its certificate. Only given fields change.',
   kind: 'write',
   scopes: BUSINESS,
-  inputSchema: z.object({
-    mdm_server_id: mdmServerId,
-    server_name: z.string().min(1).optional().describe('New name.'),
-    default_product_families: z
-      .array(z.enum(PRODUCT_FAMILIES))
-      .optional()
-      .describe('Product families assigned to this server by default.'),
-    enable_mdm_disown_flag: disownFlag,
-    ...certificateFields,
-  }),
+  inputSchema: updateSchema,
   buildRequest(args): RequestSpec {
     const certificate = serverCertificate(args);
     const attributes: Record<string, unknown> = {};
@@ -149,8 +137,4 @@ const deleteMdmServer: ToolDef<{ mdm_server_id: string }> = {
   }),
 };
 
-export const mdmServerWriteTools: ToolDef[] = [
-  createMdmServer,
-  updateMdmServer,
-  deleteMdmServer,
-] as ToolDef[];
+export const mdmServerWriteTools: ToolDef[] = [createMdmServer, updateMdmServer, deleteMdmServer];

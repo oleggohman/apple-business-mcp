@@ -2,11 +2,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { ABMConfigError } from '../src/config.js';
 import { ABMAPIError, ToolValidationError } from '../src/errors.js';
-import type { ToolDef } from '../src/tools/types.js';
+import type { ReadToolDef, ToolDef, WriteToolDef } from '../src/tools/types.js';
 import { fakeApi } from './helpers/fakeFetch.js';
 import { connect, runtimeOptions } from './helpers/mcp.js';
 
-const readTool: ToolDef<{ id: string }> = {
+const readTool: ReadToolDef<{ id: string }> = {
   name: 'get_thing',
   description: 'read a thing',
   kind: 'read',
@@ -17,7 +17,7 @@ const readTool: ToolDef<{ id: string }> = {
   },
 };
 
-const writeTool: ToolDef<{ name: string }> = {
+const writeTool: WriteToolDef<{ name: string }> = {
   name: 'create_thing',
   description: 'create a thing',
   kind: 'write',
@@ -282,8 +282,8 @@ describe('error mapping and lazy client', () => {
   });
 
   it('handler-level ToolValidationError is a validation_error, also in dry_run', async () => {
-    const picky: ToolDef = {
-      ...(writeTool as unknown as ToolDef),
+    const picky: WriteToolDef<{ name: string }> = {
+      ...writeTool,
       buildRequest: () => {
         throw new ToolValidationError('deadline is required');
       },

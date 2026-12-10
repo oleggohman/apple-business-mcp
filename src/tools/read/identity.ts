@@ -11,33 +11,28 @@ import {
   relationTool,
 } from './helpers.js';
 
-const auditEvents: ToolDef<{
-  start_timestamp: string;
-  end_timestamp: string;
-  actor_id?: string;
-  subject_id?: string;
-  event_type?: string;
-  limit: number;
-}> = {
+const auditEventsSchema = z.object({
+  start_timestamp: z
+    .string()
+    .min(1)
+    .describe('Start of the window, ISO 8601 (e.g. 2026-07-01T00:00:00Z). Required.'),
+  end_timestamp: z
+    .string()
+    .min(1)
+    .describe('End of the window, ISO 8601 (e.g. 2026-07-24T00:00:00Z). Required.'),
+  actor_id: z.string().optional().describe('Optional: filter by the actor (who) id.'),
+  subject_id: z.string().optional().describe('Optional: filter by the subject (what) id.'),
+  event_type: z.string().optional().describe('Optional: filter by audit event type.'),
+  limit: limitSchema(200, 'events'),
+});
+
+const auditEvents: ToolDef<z.infer<typeof auditEventsSchema>> = {
   name: 'get_audit_events',
   description:
     'Get organization audit events within a time window. start_timestamp and end_timestamp are REQUIRED by the API (ISO 8601).',
   kind: 'read',
   scopes: BUSINESS,
-  inputSchema: z.object({
-    start_timestamp: z
-      .string()
-      .min(1)
-      .describe('Start of the window, ISO 8601 (e.g. 2026-07-01T00:00:00Z). Required.'),
-    end_timestamp: z
-      .string()
-      .min(1)
-      .describe('End of the window, ISO 8601 (e.g. 2026-07-24T00:00:00Z). Required.'),
-    actor_id: z.string().optional().describe('Optional: filter by the actor (who) id.'),
-    subject_id: z.string().optional().describe('Optional: filter by the subject (what) id.'),
-    event_type: z.string().optional().describe('Optional: filter by audit event type.'),
-    limit: limitSchema(200, 'events'),
-  }),
+  inputSchema: auditEventsSchema,
   handler: async (args, client) => {
     const query: Record<string, QueryValue> = {
       'filter[startTimestamp]': args.start_timestamp,
@@ -120,4 +115,4 @@ export const identityReadTools: ToolDef[] = [
     idDescription: 'The organizational unit id.',
   }),
   auditEvents,
-] as ToolDef[];
+];

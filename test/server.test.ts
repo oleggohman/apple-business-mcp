@@ -29,6 +29,7 @@ const destructiveTool: ToolDef = {
   kind: 'destructive',
   scopes: ['business.api'],
   inputSchema: z.object({}),
+  describeEffect: () => 'Deletes the thing',
   buildRequest: () => ({ method: 'DELETE', path: '/v1/things/1' }),
 };
 const defs = [readTool, writeTool, destructiveTool];

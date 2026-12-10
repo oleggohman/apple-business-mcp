@@ -22,13 +22,6 @@ const NEEDS_SERVER = (t: string) => t === 'ASSIGN_DEVICES' || t.startsWith('ASSI
 const NEEDS_DEADLINE = (t: string) => t.endsWith('_DEADLINE');
 const MAX_DEADLINE_DAYS = 90;
 
-interface Args {
-  activity_type: string;
-  serial_numbers: string[];
-  mdm_server_id?: string;
-  mdm_migration_deadline?: string;
-}
-
 type Types = readonly [string, ...string[]];
 
 /** The destructive members of the scope's types, as "A, B". */
@@ -57,6 +50,9 @@ function schemaFor(types: Types) {
       ),
   });
 }
+
+// The deadline exists only in schemas of scopes that support it.
+type Args = z.infer<ReturnType<typeof schemaFor>> & { mdm_migration_deadline?: string };
 
 function validateDeadline(value: string | undefined): string {
   if (!value)
@@ -107,7 +103,7 @@ function makeTool(scopes: string[], types: Types, summary: string): ToolDef<Args
     description: `${summary} via an org device activity. Destructive types (need ABM_ALLOW_DESTRUCTIVE plus confirm: true): ${destructiveList(types)}.`,
     kind: 'write',
     scopes,
-    inputSchema: schemaFor(types) as unknown as z.ZodType<Args>,
+    inputSchema: schemaFor(types),
     isDestructive: (args) => DESTRUCTIVE_TYPES.has(args.activity_type),
     describeEffect: (args) =>
       `${args.activity_type} will affect ${args.serial_numbers.length} device(s): ${args.serial_numbers.join(', ')}`,
@@ -123,4 +119,4 @@ export const deviceActivityWriteTools: ToolDef[] = [
     'Assign, unassign or release devices, or manage MDM migration deadlines,',
   ),
   makeTool(['school.api'], SCHOOL_TYPES, 'Assign or unassign devices'),
-] as ToolDef[];
+];

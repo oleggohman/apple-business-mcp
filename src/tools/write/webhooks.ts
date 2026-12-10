@@ -22,27 +22,21 @@ const eventTypes = z
   .min(1)
   .describe('Event types the webhook subscribes to.');
 
-interface CreateArgs {
-  name: string;
-  enabled: boolean;
-  event_types: (typeof EVENT_TYPES)[number][];
-  secret: string;
-  url: string;
-}
+const createSchema = z.object({
+  name: z.string().min(1).describe('Name of the webhook.'),
+  enabled: z.boolean().describe('Whether the webhook is enabled.'),
+  event_types: eventTypes,
+  secret: z.string().min(1).describe('Shared secret used to sign deliveries.'),
+  url: httpsUrl,
+});
 
-const createWebhook: ToolDef<CreateArgs> = {
+const createWebhook: ToolDef<z.infer<typeof createSchema>> = {
   name: 'create_webhook',
   description:
     'Create a webhook that receives Apple Business event notifications. The secret is write-only (Apple never returns it).',
   kind: 'write',
   scopes: BUSINESS,
-  inputSchema: z.object({
-    name: z.string().min(1).describe('Name of the webhook.'),
-    enabled: z.boolean().describe('Whether the webhook is enabled.'),
-    event_types: eventTypes,
-    secret: z.string().min(1).describe('Shared secret used to sign deliveries.'),
-    url: httpsUrl,
-  }),
+  inputSchema: createSchema,
   buildRequest: (a): RequestSpec => ({
     method: 'POST',
     path: '/v1/webhooks',
@@ -61,28 +55,21 @@ const createWebhook: ToolDef<CreateArgs> = {
   }),
 };
 
-interface UpdateArgs {
-  webhook_id: string;
-  name?: string;
-  enabled?: boolean;
-  event_types?: (typeof EVENT_TYPES)[number][];
-  secret?: string;
-  url?: string;
-}
+const updateSchema = z.object({
+  webhook_id: webhookId,
+  name: z.string().min(1).optional().describe('New name.'),
+  enabled: z.boolean().optional().describe('Enable or disable the webhook.'),
+  event_types: eventTypes.optional(),
+  secret: z.string().min(1).optional().describe('New shared secret.'),
+  url: httpsUrl.optional(),
+});
 
-const updateWebhook: ToolDef<UpdateArgs> = {
+const updateWebhook: ToolDef<z.infer<typeof updateSchema>> = {
   name: 'update_webhook',
   description: 'Update a webhook. Only the given fields change.',
   kind: 'write',
   scopes: BUSINESS,
-  inputSchema: z.object({
-    webhook_id: webhookId,
-    name: z.string().min(1).optional().describe('New name.'),
-    enabled: z.boolean().optional().describe('Enable or disable the webhook.'),
-    event_types: eventTypes.optional(),
-    secret: z.string().min(1).optional().describe('New shared secret.'),
-    url: httpsUrl.optional(),
-  }),
+  inputSchema: updateSchema,
   buildRequest(a): RequestSpec {
     const attributes: Record<string, unknown> = {};
     if (a.name !== undefined) attributes.name = a.name;
@@ -157,4 +144,4 @@ export const webhookWriteTools: ToolDef[] = [
   deleteWebhook,
   pingWebhook,
   redeliver,
-] as ToolDef[];
+];
