@@ -167,10 +167,10 @@ Writes (kind):
 **Files:**
 - Create: `src/tools/read/blueprints.ts`, `src/tools/read/catalog.ts`, `src/tools/read/identity.ts`, `test/tools/read-other.test.ts`
 
-- [ ] write table-driven tests for the remaining 23 ported reads; audit events require start/end and map optional filters
-- [ ] implement
-- [ ] write test asserting the full set of 34 ported tool names (literal copy of Python `READ_TOOLS`) is registered; school-scope registration test
-- [ ] run tests - must pass before next task
+- [x] write table-driven tests for the remaining 23 ported reads; audit events require start/end and map optional filters
+- [x] implement
+- [x] write test asserting the full set of 34 ported tool names (literal copy of Python `READ_TOOLS`) is registered; school-scope registration test
+- [x] run tests - must pass before next task
 
 ### Task 9: Read tools — webhooks
 **Files:**

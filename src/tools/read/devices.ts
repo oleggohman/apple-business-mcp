@@ -6,19 +6,7 @@ import {
   filterQuery,
   filtersSchema,
 } from './filters.js';
-
-const BOTH = ['business.api', 'school.api'];
-const BUSINESS = ['business.api'];
-
-const enc = encodeURIComponent;
-
-const limitSchema = (def: number, what: string) =>
-  z
-    .number()
-    .int()
-    .min(0)
-    .default(def)
-    .describe(`Max ${what} to return (0 = all${def === 0 ? ', the default' : ''}).`);
+import { BOTH, BUSINESS, enc, getTool, limitSchema } from './helpers.js';
 
 const serialSchema = z.object({
   serial_number: z.string().min(1).describe('Device serial number (the orgDevice id).'),
@@ -26,19 +14,6 @@ const serialSchema = z.object({
 const serverIdSchema = z.object({
   server_id: z.string().min(1).describe('The MDM server id (from list_mdm_servers).'),
 });
-
-/** Simple GET returning the raw Apple response. */
-function getTool<A>(
-  def: Pick<ToolDef<A>, 'name' | 'description' | 'inputSchema'> & { scopes?: string[] },
-  path: (args: A) => string,
-): ToolDef<A> {
-  return {
-    kind: 'read',
-    scopes: BOTH,
-    ...def,
-    handler: (args, client) => client.request('GET', path(args)),
-  };
-}
 
 const listMdmServers: ToolDef<Record<string, never>> = {
   name: 'list_mdm_servers',
