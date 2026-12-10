@@ -1,20 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { mcp, plugin, pkg, ROOT } from './helpers/manifests.js';
+import type { UserConfigField } from './helpers/manifests.js';
 
-const ROOT = join(import.meta.dirname, '..');
-interface UserConfigField {
-  type: string;
-  title: string;
-  description: string;
-  required?: boolean;
-  default?: string;
-}
-const readJson = (rel: string) => JSON.parse(readFileSync(join(ROOT, rel), 'utf8'));
-
-const pkg = readJson('package.json');
-const plugin = readJson('.claude-plugin/plugin.json');
-const mcp = readJson('.mcp.json');
 const server = mcp.mcpServers['apple-business'];
 
 describe('plugin.json', () => {

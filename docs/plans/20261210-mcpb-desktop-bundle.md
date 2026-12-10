@@ -4,7 +4,7 @@
 - Package abm-mcp as an MCP Bundle (`.mcpb`) so it installs in Claude Desktop chat (Settings > Extensions, drag and drop) with a credentials form.
 - Claude Desktop chat ignores local stdio servers that come from a plugin marketplace, so the existing Claude Code plugin (`.claude-plugin/`, `.mcp.json`) does not reach Desktop chat. A `.mcpb` does.
 - Reuses the self-contained `dist/index.js` bundle; no runtime dependencies to ship.
-- **Acceptance**: valid manifest_version 0.3 manifest; `npm run pack:mcpb` writes `dist/abm-mcp-<version>.mcpb` holding exactly 5 files; the bundle installs in Desktop and lists read tools only by default.
+- **Acceptance**: valid manifest_version 0.3 manifest; `npm run pack:mcpb` writes `dist/abm-mcp-<version>.mcpb` holding exactly 6 files (5 allow-listed plus a generated `package.json`); the bundle installs in Desktop and lists read tools only by default.
 
 ## Context (from discovery)
 - `dist/index.js`: committed esbuild bundle (`scripts/build.mjs`, guarded by `scripts/check-dist.mjs`).
@@ -36,8 +36,8 @@
 ## Solution Overview
 - `mcpb/manifest.json` (manifest_version `0.3`), in its own directory so nothing from the repo root is packed by accident.
 - `scripts/pack-mcpb.ts` (run with `tsx`): exported `packMcpb({ outDir, root = ROOT })`:
-  1. checks `<root>/mcpb/manifest.json` and `<root>/dist/index.js` exist, else throws a clear error (avoids mcpb's interactive prompt); the output version is read from that manifest (a test keeps it equal to package.json);
-  2. copies manifest.json, dist/index.js, LICENSE, THIRD_PARTY_NOTICES, README.md into a staging dir `mkdtemp(os.tmpdir()/abm-mcpb-)`;
+  1. checks every allow-listed source exists, else throws a clear error naming it (the `npm run build` hint only for `dist/index.js`); the output version is read from `mcpb/manifest.json` (a test keeps it equal to package.json);
+  2. copies manifest.json, dist/index.js, LICENSE, THIRD_PARTY_NOTICES, README.md into a staging dir `mkdtemp(os.tmpdir()/abm-mcpb-)` and writes a generated `package.json` `{ "type": "module" }` there (dist/index.js is ESM; without it Node needs module-syntax detection, 20.19+ / 22.7+); creates `outDir` if missing;
   3. calls `packExtension({ extensionPath: stage, outputPath: join(outDir, \`abm-mcp-${version}.mcpb\`), silent: true })` and throws if it returns `false`;
   4. removes the staging dir in `finally`; returns the output path.
   The manifest is copied as is; its version is kept equal to package.json by a test, not rewritten at pack time.
@@ -99,7 +99,7 @@
 - [x] run tests - must pass before task 3
 
 ### Task 3: Verify acceptance criteria
-- [x] `npm run pack:mcpb` writes `dist/abm-mcp-<version>.mcpb`; `npx mcpb info` on it shows the expected files and size
+- [x] `npm run pack:mcpb` writes `dist/abm-mcp-<version>.mcpb`; `npx mcpb info` on it shows the size (mcpb 2.1.2 `info` prints only size and signature; the file list is checked with `unzip -l`)
 - [x] `git status` shows no tracked .mcpb artifact
 - [x] full check: `npm test && npm run lint && npm run typecheck && npm run build && npx prettier --check . && npm run check:dist`
 
@@ -107,7 +107,7 @@
 - [x] README: new "Install in Claude Desktop (.mcpb)" section next to "Install as Claude Code plugin" (run `npm run pack:mcpb`, Settings > Extensions, drag in, fill the form, writes stay off unless toggled; reuse the settings table); rename the existing `### Claude Desktop` to "Claude Desktop (manual JSON config)"
 - [x] CLAUDE.md: manifest location, `pack:mcpb`, field sources kept in sync by `test/mcpb.test.ts`
 - [x] CHANGELOG: entry under an `Unreleased` heading (version bump decided at release)
-- [x] move this plan to `docs/plans/completed/` (skipped - the harness moves the plan after all phases)
+- [x] move this plan to `docs/plans/completed/` (deferred: the harness moves the plan after all phases)
 
 ## Post-Completion
 **Manual verification**

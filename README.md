@@ -30,7 +30,7 @@ Claude Code asks for these settings when you enable the plugin:
 | `client_id`         | yes      | API client id from Apple Business Manager                        |
 | `key_id`            | yes      | Key id of the API key                                            |
 | `private_key_path`  | yes      | Absolute path to the `.pem` / `.p8` private key file             |
-| `scope`             | no       | `business.api` (default) or `school.api`                         |
+| `scope`             | no       | exactly `business.api` (default) or `school.api`                 |
 | `allow_writes`      | no       | `false` by default; `true` registers the write tools             |
 | `allow_destructive` | no       | `false` by default; `true` also registers destructive operations |
 
@@ -41,11 +41,14 @@ Writes are off by default: the plugin starts read-only, and destructive operatio
 Claude Desktop chat does not load local servers from a Claude Code plugin marketplace, so for Desktop build an MCP Bundle instead. It holds the same self-contained `dist/index.js` and needs only Node.js 20 or newer.
 
 ```bash
+git clone https://github.com/oleggohman/apple-business-mcp && cd apple-business-mcp
 npm install
 npm run pack:mcpb
 ```
 
-This writes `dist/abm-mcp-<version>.mcpb`. In Claude Desktop open Settings > Extensions, drag the file in and fill in the form. The fields are the same as in the plugin settings table above; `private_key_path` is picked with a file chooser. Writes stay off unless you turn on `allow_writes` (and `allow_destructive` for destructive operations).
+This writes `dist/abm-mcp-<version>.mcpb`. In Claude Desktop open Settings > Extensions, drag the file in and fill in the form. The fields are the ones in the plugin settings table above, with two differences: `private_key_path` is picked with a file chooser, and `allow_writes` / `allow_destructive` are on/off switches. `scope` must be exactly `business.api` or `school.api`; any other value stops the server and Desktop shows only a generic error. Writes stay off unless you turn on `allow_writes` (and `allow_destructive` for destructive operations).
+
+To update, run `git pull` and `npm run pack:mcpb` again, then install the new `.mcpb` over the old one in Settings > Extensions.
 
 ## Configuration
 
@@ -176,6 +179,7 @@ npm run lint
 npm run typecheck
 npm run build       # bundles dist/index.js (committed)
 npm run check:dist  # fails when the committed bundle is stale
+npm run pack:mcpb   # builds the Claude Desktop bundle dist/abm-mcp-<version>.mcpb
 npx prettier --check .
 ```
 

@@ -51,7 +51,7 @@
     "scope": {
       "type": "string",
       "title": "Scope",
-      "description": "business.api (Apple Business Manager) or school.api (Apple School Manager)",
+      "description": "Must be exactly business.api (Apple Business Manager) or school.api (Apple School Manager); any other value stops the server",
       "default": "business.api"
     },
     "allow_writes": {

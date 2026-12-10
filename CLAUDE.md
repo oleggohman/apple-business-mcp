@@ -32,22 +32,23 @@ Each tool is a `ToolDef` (`src/tools/types.ts`), a discriminated union on `kind`
 ## Gating
 
 - Writes registered only with `ABM_ALLOW_WRITES`; destructive ones also need `ABM_ALLOW_DESTRUCTIVE` plus `confirm: true` per call; `dry_run` always previews without HTTP or auth. ALLOW_* flags come from the process env only.
-- Tool counts are cumulative: business 39 / 63 / 67 and school 10 / 11 / 11 = reads only / + `ABM_ALLOW_WRITES` / + `ABM_ALLOW_DESTRUCTIVE`. `test/acceptance.test.ts` guards this; update it when adding tools.
+- Tool counts are cumulative: business 39 / 63 / 67 and school 10 / 11 / 11 = reads only / + `ABM_ALLOW_WRITES` / + `ABM_ALLOW_DESTRUCTIVE`. `test/acceptance.test.ts` guards this; update it when adding tools, along with the 39 / 63 counts in `test/bundle.test.ts` and `test/mcpb.test.ts` (built and packed server).
 - Redact secrets in previews via `src/redact.ts`.
 
 ## Gotchas
 
 - `src/index.ts` starts stdio on import; import `NAME` / `VERSION` from `src/server.ts` instead.
 - An unknown `ABM_SCOPE` (not `business.api` / `school.api`) makes `createServer` throw `ABMConfigError`; `index.ts` exits non-zero.
-- `scripts/live-smoke.ts` runs `main()` only when executed directly.
+- `scripts/live-smoke.ts` and `scripts/pack-mcpb.ts` run `main()` only when executed directly; tests import `runSmoke` / `packMcpb`.
 - Timeouts go through `fetchWithTimeout` in `src/http.ts` (`AbortController` + `setTimeout`, test with fake timers).
 - `tsconfig.build.json` builds `src` only; `tsconfig.json` typechecks tests and scripts.
 - `test/tools/read-devices.test.ts` and `test/tools/enum-doc-sync.test.ts` parse `docs/apple-api-reference.md`.
 
 ## Desktop bundle (.mcpb)
 
-- `mcpb/manifest.json` (manifest_version 0.3) is the Claude Desktop bundle manifest. Its name, version, license, author, homepage, repository, node runtime, user_config and env keys mirror `package.json`, `.claude-plugin/plugin.json`, `.mcp.json` and `src/config.ts`; `test/mcpb.test.ts` keeps them in sync, so bump the manifest version with package.json.
-- `npm run pack:mcpb` builds and packs `dist/abm-mcp-<version>.mcpb` from an allow-list (manifest, `dist/index.js`, LICENSE, THIRD_PARTY_NOTICES, README.md) via `scripts/pack-mcpb.ts`. The .mcpb is not committed.
+- `mcpb/manifest.json` (manifest_version 0.3) is the Claude Desktop bundle manifest. Its name, version, license, author, homepage, repository, node runtime, user_config and env keys mirror `package.json`, `.claude-plugin/plugin.json` and `.mcp.json` (whose env keys `test/plugin.test.ts` ties to `src/config.ts`); `test/mcpb.test.ts` keeps them in sync. At release bump `package.json`, `.claude-plugin/plugin.json` and `mcpb/manifest.json` together: a `.mcpb` built before the bump keeps the old version, so Desktop cannot tell it from a later build.
+- `npm run pack:mcpb` builds and packs `dist/abm-mcp-<version>.mcpb` from an allow-list (manifest, `dist/index.js`, LICENSE, THIRD_PARTY_NOTICES, README.md) via `scripts/pack-mcpb.ts`, plus a generated `package.json` with `"type": "module"` (dist/index.js is ESM). The .mcpb is not committed.
+- In a sandbox the `tsx` CLI can fail with `listen EPERM` (its IPC socket); `npm run build && node --import tsx scripts/pack-mcpb.ts` works.
 
 ## Commands
 
