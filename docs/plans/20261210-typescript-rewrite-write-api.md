@@ -200,9 +200,9 @@ Writes (kind):
 **Files:**
 - Create: `src/tools/write/blueprints.ts`, `test/tools/write-blueprints.test.ts`
 
-- [ ] write tests: create (name required, optional description + initial relationships), update (PATCH with id in body; only name/description), delete (destructive), add/remove for 6 relation kinds with correct resource `type` strings and DELETE-with-body
-- [ ] implement 15 tools
-- [ ] run tests - must pass before next task
+- [x] write tests: create (name required, optional description + initial relationships), update (PATCH with id in body; only name/description), delete (destructive), add/remove for 6 relation kinds with correct resource `type` strings and DELETE-with-body
+- [x] implement 15 tools
+- [x] run tests - must pass before next task
 
 ### Task 13: Write — configurations
 **Files:**
