@@ -77,12 +77,12 @@
 - Create: `test/mcpb.test.ts`
 - Create: `mcpb/manifest.json`
 
-- [ ] add the devDependency (needed by the tests)
-- [ ] write tests: manifest passes mcpb's 0.3 schema (`MANIFEST_SCHEMAS['0.3'].safeParse`, assert `success`); each field matches its source listed in Technical Details; server entry/args; env keys equal `.mcp.json` env keys and each appears in `src/config.ts`; every env value references a declared user_config field and every field is used
-- [ ] write tests for user_config: types/required/defaults (private_key_path `file`, allow_* boolean default false, scope default business.api), every field has title and description, no `ABM_PRIVATE_KEY_PEM` / inline key
-- [ ] write the end-to-end test: `await getMcpConfigForManifest` (with `extensionPath: tmp`, `systemDirs: {}`, `pathSeparator: '/'`) with sample values for all required fields, then its `env` into `loadRuntimeOptions`: writes and destructive off by default, writes on when `allow_writes: true`, scope `business.api`
-- [ ] run tests, confirm they fail; create `mcpb/manifest.json`
-- [ ] run tests - must pass before task 2
+- [x] add the devDependency (needed by the tests)
+- [x] write tests: manifest passes mcpb's 0.3 schema (`MANIFEST_SCHEMAS['0.3'].safeParse`, assert `success`); each field matches its source listed in Technical Details; server entry/args; env keys equal `.mcp.json` env keys and each appears in `src/config.ts`; every env value references a declared user_config field and every field is used
+- [x] write tests for user_config: types/required/defaults (private_key_path `file`, allow_* boolean default false, scope default business.api), every field has title and description, no `ABM_PRIVATE_KEY_PEM` / inline key
+- [x] write the end-to-end test: `await getMcpConfigForManifest` (with `extensionPath: tmp`, `systemDirs: {}`, `pathSeparator: '/'`) with sample values for all required fields, then its `env` into `loadRuntimeOptions`: writes and destructive off by default, writes on when `allow_writes: true`, scope `business.api`
+- [x] run tests, confirm they fail; create `mcpb/manifest.json`
+- [x] run tests - must pass before task 2
 
 ### Task 2: Pack script and npm script
 
