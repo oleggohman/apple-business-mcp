@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import { errorMessage } from './errors.js';
 import { createServer } from './server.js';
 
 async function main(): Promise<void> {
@@ -10,6 +11,6 @@ async function main(): Promise<void> {
 
 main().catch((e: unknown) => {
   // stdout is the protocol channel; report on stderr only.
-  console.error(`abm-mcp failed to start: ${e instanceof Error ? e.message : String(e)}`);
+  console.error(`abm-mcp failed to start: ${errorMessage(e)}`);
   process.exit(1);
 });

@@ -137,6 +137,22 @@ describe('createServer', () => {
     expect(reads).toBe(2);
   });
 
+  it('does not cache a client built from an unparseable private key', async () => {
+    let reads = 0;
+    const read = () => (++reads === 1 ? 'not a pem' : PEM);
+    const fetchFn = (async (url: string | URL | Request) =>
+      String(url).includes('/oauth2/token')
+        ? new Response(JSON.stringify({ access_token: 't', expires_in: 3600 }))
+        : new Response('{"data":[]}')) as typeof fetch;
+    const env: Env = { ABM_CLIENT_ID: 'c', ABM_KEY_ID: 'k', ABM_PRIVATE_KEY_PATH: '/key.pem' };
+    const s = await connectServer(env, fetchFn, { read });
+    const first = await s.call('get_thing');
+    expect(first.json).toMatchObject({ error: 'configuration_error' });
+    expect(first.json.message).toContain('Invalid private key PEM');
+    expect((await s.call('get_thing')).isError).toBe(false);
+    expect(reads).toBe(2);
+  });
+
   it('unknown scope: createServer throws ABMConfigError naming the allowed scopes', () => {
     const create = () => createServer({ ...CREDS, ABM_SCOPE: 'weird.api' });
     expect(create).toThrow(ABMConfigError);

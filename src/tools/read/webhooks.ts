@@ -55,7 +55,6 @@ export const webhookReadTools: ToolDef[] = [
     {
       name: 'get_webhook',
       description: 'Get details for one webhook by id.',
-      scopes: BUSINESS,
       inputSchema: idSchema('webhook_id', 'The webhook id (from list_webhooks).'),
     },
     (a) => `/v1/webhooks/${enc(a.webhook_id)}`,

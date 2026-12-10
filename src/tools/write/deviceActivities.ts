@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { ToolValidationError } from '../../errors.js';
 import type { RequestSpec, ToolDef } from '../types.js';
+import { BUSINESS, SCHOOL } from '../read/helpers.js';
 
 const ALL_TYPES = [
   'ASSIGN_DEVICES',
@@ -18,17 +19,18 @@ const DESTRUCTIVE_TYPES = new Set<string>([
   'RELEASE_DEVICES',
   'CANCEL_MDM_MIGRATION',
 ]);
-const NEEDS_SERVER = (t: string) => t === 'ASSIGN_DEVICES' || t.startsWith('ASSIGN_DEVICES_');
-const NEEDS_DEADLINE = (t: string) => t.endsWith('_DEADLINE');
+const needsServer = (t: string) => t === 'ASSIGN_DEVICES' || t.startsWith('ASSIGN_DEVICES_');
+const needsDeadline = (t: string) => t.endsWith('_DEADLINE');
 const MAX_DEADLINE_DAYS = 90;
+const DAY_MS = 86_400_000;
 
 type Types = readonly [string, ...string[]];
 
 /** The destructive members of the scope's types, as "A, B". */
 const destructiveList = (types: Types) => types.filter((t) => DESTRUCTIVE_TYPES.has(t)).join(', ');
 
-function schemaFor(types: Types) {
-  const fields = {
+function fieldsFor(types: Types) {
+  return {
     activity_type: z
       .enum(types)
       .describe(`One of ${types.join(', ')}. Destructive: ${destructiveList(types)}.`),
@@ -39,20 +41,26 @@ function schemaFor(types: Types) {
       .optional()
       .describe('Target MDM server id (from list_mdm_servers). Required for ASSIGN_* types.'),
   };
-  if (!types.some(NEEDS_DEADLINE)) return z.object(fields);
+}
+
+function deadlineSchemaFor(types: Types) {
   return z.object({
-    ...fields,
+    ...fieldsFor(types),
     mdm_migration_deadline: z
       .string()
       .optional()
       .describe(
-        'ISO 8601 date-time with a time zone (Z or +hh:mm), in the future and at most 90 days ahead. Required for *_DEADLINE types.',
+        `ISO 8601 date-time with a time zone (Z or +hh:mm), in the future and at most ${MAX_DEADLINE_DAYS} days ahead. Required for *_DEADLINE types.`,
       ),
   });
 }
 
-// The deadline exists only in schemas of scopes that support it.
-type Args = z.infer<ReturnType<typeof schemaFor>> & { mdm_migration_deadline?: string };
+// The wider shape: scopes without *_DEADLINE types get a schema with no deadline argument.
+type Args = z.infer<ReturnType<typeof deadlineSchemaFor>>;
+
+function schemaFor(types: Types): z.ZodType<Args> {
+  return types.some(needsDeadline) ? deadlineSchemaFor(types) : z.object(fieldsFor(types));
+}
 
 function validateDeadline(value: string | undefined): string {
   if (!value)
@@ -67,7 +75,7 @@ function validateDeadline(value: string | undefined): string {
     );
   const now = Date.now();
   if (ms <= now) throw new ToolValidationError('mdm_migration_deadline must be in the future');
-  if (ms > now + MAX_DEADLINE_DAYS * 86_400_000)
+  if (ms > now + MAX_DEADLINE_DAYS * DAY_MS)
     throw new ToolValidationError(
       `mdm_migration_deadline must be at most ${MAX_DEADLINE_DAYS} days in the future`,
     );
@@ -76,10 +84,10 @@ function validateDeadline(value: string | undefined): string {
 
 function buildRequest(args: Args): RequestSpec {
   const type = args.activity_type;
-  if (NEEDS_SERVER(type) && !args.mdm_server_id)
+  if (needsServer(type) && !args.mdm_server_id)
     throw new ToolValidationError(`mdm_server_id is required for ${type}`);
   const attributes: Record<string, unknown> = { activityType: type };
-  if (NEEDS_DEADLINE(type)) {
+  if (needsDeadline(type)) {
     attributes.activityTypeMetadata = {
       mdmMigrationDeadlineDateTime: validateDeadline(args.mdm_migration_deadline),
     };
@@ -114,9 +122,9 @@ function makeTool(scopes: string[], types: Types, summary: string): ToolDef<Args
 // Same tool name, one definition per scope (only one is ever registered).
 export const deviceActivityWriteTools: ToolDef[] = [
   makeTool(
-    ['business.api'],
+    BUSINESS,
     ALL_TYPES,
     'Assign, unassign or release devices, or manage MDM migration deadlines,',
   ),
-  makeTool(['school.api'], SCHOOL_TYPES, 'Assign or unassign devices'),
+  makeTool(SCHOOL, SCHOOL_TYPES, 'Assign or unassign devices'),
 ];

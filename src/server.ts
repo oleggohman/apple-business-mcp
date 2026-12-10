@@ -1,5 +1,5 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { ABMTokenProvider } from './auth.js';
+import { ABMTokenProvider, parsePrivateKey } from './auth.js';
 import { ABMClient } from './client.js';
 import {
   loadCredentials,
@@ -40,6 +40,8 @@ export function createClient(
 ): ABMClient {
   const host = requireHost(options);
   const credentials = loadCredentials(env, read);
+  // Checked here so a bad key fails creation instead of living on in a cached client.
+  parsePrivateKey(credentials.privateKeyPem);
   const tokens = new ABMTokenProvider({ credentials, scope: options.scope, fetch: fetchFn });
   return new ABMClient({ host, tokens, fetch: fetchFn });
 }

@@ -37,18 +37,18 @@ const createWebhook: ToolDef<z.infer<typeof createSchema>> = {
   kind: 'write',
   scopes: BUSINESS,
   inputSchema: createSchema,
-  buildRequest: (a): RequestSpec => ({
+  buildRequest: (args): RequestSpec => ({
     method: 'POST',
     path: '/v1/webhooks',
     body: {
       data: {
         type: 'webhooks',
         attributes: {
-          name: a.name,
-          enabled: a.enabled,
-          eventTypes: a.event_types,
-          secret: a.secret,
-          url: a.url,
+          name: args.name,
+          enabled: args.enabled,
+          eventTypes: args.event_types,
+          secret: args.secret,
+          url: args.url,
         },
       },
     },
@@ -70,13 +70,13 @@ const updateWebhook: ToolDef<z.infer<typeof updateSchema>> = {
   kind: 'write',
   scopes: BUSINESS,
   inputSchema: updateSchema,
-  buildRequest(a): RequestSpec {
+  buildRequest(args): RequestSpec {
     const attributes: Record<string, unknown> = {};
-    if (a.name !== undefined) attributes.name = a.name;
-    if (a.enabled !== undefined) attributes.enabled = a.enabled;
-    if (a.event_types) attributes.eventTypes = a.event_types;
-    if (a.secret !== undefined) attributes.secret = a.secret;
-    if (a.url !== undefined) attributes.url = a.url;
+    if (args.name !== undefined) attributes.name = args.name;
+    if (args.enabled !== undefined) attributes.enabled = args.enabled;
+    if (args.event_types) attributes.eventTypes = args.event_types;
+    if (args.secret !== undefined) attributes.secret = args.secret;
+    if (args.url !== undefined) attributes.url = args.url;
     if (!Object.keys(attributes).length) {
       throw new ToolValidationError(
         'Provide at least one of name, enabled, event_types, secret, url',
@@ -84,55 +84,60 @@ const updateWebhook: ToolDef<z.infer<typeof updateSchema>> = {
     }
     return {
       method: 'PATCH',
-      path: `/v1/webhooks/${enc(a.webhook_id)}`,
-      body: { data: { type: 'webhooks', id: a.webhook_id, attributes } },
+      path: `/v1/webhooks/${enc(args.webhook_id)}`,
+      body: { data: { type: 'webhooks', id: args.webhook_id, attributes } },
     };
   },
 };
 
-const deleteWebhook: ToolDef<{ webhook_id: string }> = {
+// Shared by delete_webhook and ping_webhook.
+const webhookIdSchema = z.object({ webhook_id: webhookId });
+
+const deleteWebhook: ToolDef<z.infer<typeof webhookIdSchema>> = {
   name: 'delete_webhook',
   description: 'Delete a webhook. Destructive: needs ABM_ALLOW_DESTRUCTIVE and confirm: true.',
   kind: 'destructive',
   scopes: BUSINESS,
-  inputSchema: z.object({ webhook_id: webhookId }),
-  describeEffect: (a) => `delete_webhook will permanently delete webhook ${a.webhook_id}`,
-  buildRequest: (a) => ({ method: 'DELETE', path: `/v1/webhooks/${enc(a.webhook_id)}` }),
+  inputSchema: webhookIdSchema,
+  describeEffect: (args) => `delete_webhook will permanently delete webhook ${args.webhook_id}`,
+  buildRequest: (args) => ({ method: 'DELETE', path: `/v1/webhooks/${enc(args.webhook_id)}` }),
 };
 
-const pingWebhook: ToolDef<{ webhook_id: string }> = {
+const pingWebhook: ToolDef<z.infer<typeof webhookIdSchema>> = {
   name: 'ping_webhook',
   description: 'Send a test ping to a webhook.',
   kind: 'write',
   scopes: BUSINESS,
-  inputSchema: z.object({ webhook_id: webhookId }),
-  buildRequest: (a) => ({
+  inputSchema: webhookIdSchema,
+  buildRequest: (args) => ({
     method: 'POST',
     path: '/v1/webhookPings',
     body: {
       data: {
         type: 'webhookPings',
-        relationships: { webhook: { data: { type: 'webhooks', id: a.webhook_id } } },
+        relationships: { webhook: { data: { type: 'webhooks', id: args.webhook_id } } },
       },
     },
   }),
 };
 
-const redeliver: ToolDef<{ delivery_id: string }> = {
+const redeliverSchema = z.object({
+  delivery_id: z.string().min(1).describe('The delivery id (from list_webhook_deliveries).'),
+});
+
+const redeliver: ToolDef<z.infer<typeof redeliverSchema>> = {
   name: 'redeliver_webhook_delivery',
   description: 'Redeliver a webhook delivery, using an existing delivery as the template.',
   kind: 'write',
   scopes: BUSINESS,
-  inputSchema: z.object({
-    delivery_id: z.string().min(1).describe('The delivery id (from list_webhook_deliveries).'),
-  }),
-  buildRequest: (a) => ({
+  inputSchema: redeliverSchema,
+  buildRequest: (args) => ({
     method: 'POST',
     path: '/v1/webhookDeliveries',
     body: {
       data: {
         type: 'webhookDeliveries',
-        relationships: { template: { data: { type: 'webhookDeliveries', id: a.delivery_id } } },
+        relationships: { template: { data: { type: 'webhookDeliveries', id: args.delivery_id } } },
       },
     },
   }),

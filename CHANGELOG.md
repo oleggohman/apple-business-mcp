@@ -13,4 +13,5 @@
 - Credentials are loaded lazily on the first API call, so the server starts without them.
 - Added `npm run smoke:live`, a read-only live check (needs `ABM_KEY_ID`).
 - Tool arguments are strict: unknown arguments and non-boolean `dry_run` / `confirm` values are rejected with `validation_error`.
-- Token requests time out after 30 s; pagination fails instead of looping when `links.next` repeats; `profile_path` / `certificate_path` files are limited to 5 MB.
+- Token requests time out after 30 s; pagination fails instead of looping when `links.next` repeats; `profile_path` / `certificate_path` files are limited to 5 MB, and files under `~/.ssh` or holding a PEM private key are refused.
+- `dry_run` previews mask credentials embedded in a URL; an unparseable private key is reported as `configuration_error` and picked up again once fixed, without a restart.

@@ -1,4 +1,5 @@
 import { ABMAPIError } from './errors.js';
+import { MAX_TEXT_DETAIL, fetchWithTimeout, parseDetails, type RawResponse } from './http.js';
 
 export type HttpMethod = 'GET' | 'POST' | 'PATCH' | 'DELETE';
 export type QueryValue = string | number | boolean | undefined;
@@ -21,13 +22,7 @@ export interface RequestOptions {
   body?: unknown;
 }
 
-const TIMEOUT_MS = 30_000;
-interface RawResponse {
-  status: number;
-  text: string;
-}
-
-const MAX_TEXT_DETAIL = 500;
+const REQUEST_TIMEOUT_MS = 30_000;
 
 /** Apple Business/School Manager HTTP client (JSON:API). */
 export class ABMClient {
@@ -115,40 +110,15 @@ export class ABMClient {
       headers['Content-Type'] = 'application/json';
       init.body = JSON.stringify(body);
     }
-    const controller = new AbortController();
-    let timedOut = false;
-    const timer = setTimeout(() => {
-      timedOut = true;
-      controller.abort();
-    }, TIMEOUT_MS);
-    init.signal = controller.signal;
-    try {
-      const res = await this.fetchFn(url, init);
-      // Read the body inside the timeout window so a stalled body also aborts.
-      const text = await res.text();
-      return { status: res.status, text };
-    } catch (e) {
-      if (timedOut) {
-        throw new ABMAPIError(0, `${method} ${path} timed out after ${TIMEOUT_MS} ms`);
-      }
-      throw e;
-    } finally {
-      clearTimeout(timer);
-    }
+    return fetchWithTimeout(this.fetchFn, url, init, REQUEST_TIMEOUT_MS, `${method} ${path}`);
   }
 
   private parse(res: RawResponse, method: string, path: string): unknown {
     const { text } = res;
     if (res.status >= 400) {
-      let details: unknown;
-      try {
-        details = JSON.parse(text);
-      } catch {
-        details = text.slice(0, MAX_TEXT_DETAIL);
-      }
       const message =
         res.status === 404 ? `Not found: ${path}` : `${method} ${path} failed (HTTP ${res.status})`;
-      throw new ABMAPIError(res.status, message, details);
+      throw new ABMAPIError(res.status, message, parseDetails(text));
     }
     if (res.status === 204 || !text.trim()) return {};
     try {

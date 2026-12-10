@@ -8,6 +8,7 @@ import {
   type Env,
   type FileReader,
 } from '../src/config.js';
+import { errorMessage } from '../src/errors.js';
 import { createClient } from '../src/server.js';
 import { ALL_TOOLS } from '../src/tools/index.js';
 import type { ReadToolDef, RequestToolDef, ToolDef } from '../src/tools/types.js';
@@ -121,7 +122,7 @@ async function main(): Promise<void> {
   try {
     console.log(JSON.stringify(await runSmoke(process.env), null, 2));
   } catch (e) {
-    console.error(`smoke failed: ${(e as Error).message}`);
+    console.error(`smoke failed: ${errorMessage(e)}`);
     process.exitCode = 1;
   }
 }

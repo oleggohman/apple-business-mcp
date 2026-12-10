@@ -2,8 +2,8 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 import type { ABMClient } from '../client.js';
-import { ABMConfigError, type RuntimeOptions } from '../config.js';
-import { ABMAPIError, ToolValidationError } from '../errors.js';
+import type { RuntimeOptions } from '../config.js';
+import { ABMAPIError, ABMConfigError, ToolValidationError, errorMessage } from '../errors.js';
 import { redact } from '../redact.js';
 import type { DestructiveToolDef, MixedToolDef, RequestToolDef, ToolDef } from './types.js';
 
@@ -41,7 +41,7 @@ function mapError(e: unknown): ToolResult {
     if (e.details !== undefined) body.details = e.details;
     return fail(body);
   }
-  return fail({ error: 'api_error', message: e instanceof Error ? e.message : String(e) });
+  return fail({ error: 'api_error', message: errorMessage(e) });
 }
 
 function isEnabled(def: ToolDef, options: RuntimeOptions): boolean {
@@ -166,7 +166,7 @@ async function callTool(
 
   if (def.kind === 'read') return ok(await def.handler(args, clientFactory()));
 
-  if (dryRun === true) return ok({ dry_run: true, ...(redact(spec(def, args)) as object) });
+  if (dryRun === true) return ok({ dry_run: true, ...(redact(def.buildRequest(args)) as object) });
 
   const destructive = destructiveDef(def, args);
   if (destructive) {
@@ -195,17 +195,12 @@ function destructiveDef(
   return def.isDestructive !== undefined && def.isDestructive(args) ? def : undefined;
 }
 
-function spec(def: RequestToolDef, args: unknown) {
-  return def.buildRequest(args);
-}
-
 async function run(
   def: RequestToolDef,
   args: unknown,
   clientFactory: ClientFactory,
 ): Promise<unknown> {
   const client = clientFactory();
-  if (def.handler) return def.handler(args, client);
-  const { method, path, query, body } = spec(def, args);
+  const { method, path, query, body } = def.buildRequest(args);
   return client.request(method, path, { query, body });
 }

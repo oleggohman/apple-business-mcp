@@ -97,6 +97,13 @@ describe('webhook write tools', () => {
       expect(r.result.json.dry_run).toBe(true);
       expect(JSON.stringify(r.result.json)).not.toContain('topsecret');
     });
+
+    it('dry_run redacts credentials embedded in the url', async () => {
+      const url = 'https://hookuser:hookpass@example.com/hook';
+      const r = await run('create_webhook', { ...create, url, dry_run: true });
+      expect(r.result.json.body.data.attributes.url).toBe('https://<redacted>@example.com/hook');
+      expect(JSON.stringify(r.result.json)).not.toContain('hookpass');
+    });
   });
 
   describe('update_webhook', () => {

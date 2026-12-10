@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { ToolValidationError } from '../../errors.js';
 import type { RequestSpec, ToolDef } from '../types.js';
+import { BUSINESS } from '../read/helpers.js';
 
 const COMMAND_TYPES = [
   'DEVICE_LOCK',
@@ -25,6 +26,9 @@ const DESTRUCTIVE_TYPES = new Set<string>([
 ]);
 
 const MAX_TARGETS = 100;
+
+/** The commands that never need confirm, as "A and B". */
+const NON_DESTRUCTIVE_LIST = COMMAND_TYPES.filter((t) => !DESTRUCTIVE_TYPES.has(t)).join(' and ');
 
 // Tool argument -> Apple commandParam key.
 const PARAM_KEYS = {
@@ -57,7 +61,7 @@ const inputSchema = z.object({
   command_type: z
     .enum(COMMAND_TYPES)
     .describe(
-      'DEVICE_LOCK, ERASE_DEVICE, CLEAR_PASSCODE, SET_RECOVERY_LOCK, ROTATE_FILE_VAULT_KEY, SET_FIRMWARE_PASSWORD, ENABLE_LOST_MODE, DISABLE_LOST_MODE or PLAY_LOST_MODE_SOUND. All except DISABLE_LOST_MODE and PLAY_LOST_MODE_SOUND are destructive.',
+      `One of ${COMMAND_TYPES.join(', ')}. All except ${NON_DESTRUCTIVE_LIST} are destructive.`,
     ),
   serial_numbers: z
     .array(z.string().min(1))
@@ -128,10 +132,9 @@ function buildRequest(args: Args): RequestSpec {
 
 const executeMdmCommand: ToolDef<Args> = {
   name: 'execute_mdm_command',
-  description:
-    'Send a device management command (lock, erase, passcode clear, recovery lock, firmware password, FileVault key rotation, Lost Mode) to up to 100 devices. Everything except DISABLE_LOST_MODE and PLAY_LOST_MODE_SOUND is destructive and needs ABM_ALLOW_DESTRUCTIVE plus confirm: true. A device in Lost Mode rejects other commands (Apple error 12078).',
+  description: `Send a device management command (lock, erase, passcode clear, recovery lock, firmware password, FileVault key rotation, Lost Mode) to up to ${MAX_TARGETS} devices. Everything except ${NON_DESTRUCTIVE_LIST} is destructive and needs ABM_ALLOW_DESTRUCTIVE plus confirm: true. A device in Lost Mode rejects other commands (Apple error 12078).`,
   kind: 'write',
-  scopes: ['business.api'],
+  scopes: BUSINESS,
   inputSchema,
   isDestructive: (args) => DESTRUCTIVE_TYPES.has(args.command_type),
   describeEffect: (args) =>

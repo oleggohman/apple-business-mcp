@@ -103,9 +103,9 @@ Note: `create_device_activity` and `execute_mdm_command` count as write tools ev
 
 - Writes are off by default. Without `ABM_ALLOW_WRITES` no write tool is listed at all.
 - Destructive operations need `ABM_ALLOW_DESTRUCTIVE=true` and `confirm: true` on each call.
-- Every write tool accepts `dry_run: true`. It returns `{dry_run, method, path, body}` without calling Apple and without needing credentials. Secrets and passwords are shown as `<redacted>`, base64 certificate or profile payloads as `<redacted N bytes>`.
+- Every write tool accepts `dry_run: true`. It returns `{dry_run, method, path, body}` without calling Apple and without needing credentials. Secrets and passwords are shown as `<redacted>`, base64 certificate or profile payloads as `<redacted N bytes>`, and credentials embedded in a URL (`https://user:pass@host/...`) as `https://<redacted>@host/...`.
 - Arguments are strict: an unknown or misspelt argument, or a `dry_run` / `confirm` that is not a real boolean (for example `"true"`), is a `validation_error` and nothing is sent.
-- `profile_path` (configurations) and `certificate_path` (MDM servers) make the server read that file from its own host and upload it base64-encoded to Apple. The file is read during `dry_run` too (the preview shows only its size). Any regular file the server process can read is accepted, with a 5 MB limit and no file-type check, so a model that can call these tools can send local files to your Apple organisation. If that is a concern, leave writes off or pass the content yourself with `profile_base64` + `filename` / `certificate_base64` + `certificate_name`.
+- `profile_path` (configurations) and `certificate_path` (MDM servers) make the server read that file from its own host and upload it base64-encoded to Apple. The file is read during `dry_run` too (the preview shows only its size). Files under `~/.ssh` and files that contain a PEM private key (such as the ABM API key) are refused. Any other regular file the server process can read is accepted, with a 5 MB limit and no file-type check, so a model that can call these tools can send local files to your Apple organisation. If that is a concern, leave writes off or pass the content yourself with `profile_base64` + `filename` / `certificate_base64` + `certificate_name`.
 - Secrets are never logged.
 
 Gating decision table:

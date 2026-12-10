@@ -254,8 +254,8 @@ describe('error mapping and lazy client', () => {
   });
 
   it('maps ABMAPIError to api_error with status_code and details', async () => {
-    const failing: ToolDef = {
-      ...(readTool as unknown as ToolDef),
+    const failing: ReadToolDef = {
+      ...(readTool as unknown as ReadToolDef),
       async handler() {
         throw new ABMAPIError(404, 'Not found: /v1/things/1', { errors: [{ code: 'X' }] });
       },
@@ -400,8 +400,8 @@ describe('strict arguments', () => {
   });
 
   it('maps a non-API failure (e.g. network error) to api_error without status_code', async () => {
-    const failing: ToolDef = {
-      ...(readTool as unknown as ToolDef),
+    const failing: ReadToolDef = {
+      ...(readTool as unknown as ReadToolDef),
       async handler() {
         throw new TypeError('fetch failed');
       },

@@ -34,6 +34,22 @@ describe('redact', () => {
     });
   });
 
+  it('masks credentials in the userinfo part of a URL', () => {
+    expect(
+      redact({
+        url: 'https://user:p%40ss@example.com/hook?x=1',
+        other: 'HTTPS://token@example.com',
+        plain: 'https://example.com/a@b',
+        text: 'mail me at a@example.com',
+      }),
+    ).toEqual({
+      url: 'https://<redacted>@example.com/hook?x=1',
+      other: 'HTTPS://<redacted>@example.com',
+      plain: 'https://example.com/a@b',
+      text: 'mail me at a@example.com',
+    });
+  });
+
   it('does not mutate its input and keeps plain values', () => {
     const input = { password: 'p', n: 1, ok: true, nil: null, s: 'text' };
     const out = redact(input);

@@ -26,12 +26,11 @@ export interface ReadToolDef<A = unknown> extends ToolBase<A> {
   handler(args: A, client: ABMClient): Promise<unknown>;
 }
 
-/** Needs ABM_ALLOW_WRITES. `handler` overrides the plain request built by `buildRequest`. */
+/** Needs ABM_ALLOW_WRITES; sends the request built by `buildRequest`. */
 export interface WriteToolDef<A = unknown> extends ToolBase<A> {
   kind: 'write';
   /** Pure request builder (used by dry_run and execution). */
   buildRequest(args: A): RequestSpec;
-  handler?(args: A, client: ABMClient): Promise<unknown>;
   isDestructive?: undefined;
   describeEffect?: undefined;
 }
@@ -40,7 +39,6 @@ export interface WriteToolDef<A = unknown> extends ToolBase<A> {
 export interface MixedToolDef<A = unknown> extends ToolBase<A> {
   kind: 'write';
   buildRequest(args: A): RequestSpec;
-  handler?(args: A, client: ABMClient): Promise<unknown>;
   /** True when these args make the call destructive. */
   isDestructive(args: A): boolean;
   /** Human text for the confirmation_required error. */
@@ -51,7 +49,6 @@ export interface MixedToolDef<A = unknown> extends ToolBase<A> {
 export interface DestructiveToolDef<A = unknown> extends ToolBase<A> {
   kind: 'destructive';
   buildRequest(args: A): RequestSpec;
-  handler?(args: A, client: ABMClient): Promise<unknown>;
   isDestructive?: undefined;
   /** Human text for the confirmation_required error. */
   describeEffect(args: A): string;

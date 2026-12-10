@@ -123,17 +123,20 @@ const updateMdmServer: ToolDef<z.infer<typeof updateSchema>> = {
   },
 };
 
-const deleteMdmServer: ToolDef<{ mdm_server_id: string }> = {
+const deleteSchema = z.object({ mdm_server_id: mdmServerId });
+
+const deleteMdmServer: ToolDef<z.infer<typeof deleteSchema>> = {
   name: 'delete_mdm_server',
   description:
     'Delete a device management service. Destructive: needs ABM_ALLOW_DESTRUCTIVE and confirm: true.',
   kind: 'destructive',
   scopes: BUSINESS,
-  inputSchema: z.object({ mdm_server_id: mdmServerId }),
-  describeEffect: (a) => `delete_mdm_server will permanently delete MDM server ${a.mdm_server_id}`,
-  buildRequest: (a) => ({
+  inputSchema: deleteSchema,
+  describeEffect: (args) =>
+    `delete_mdm_server will permanently delete MDM server ${args.mdm_server_id}`,
+  buildRequest: (args) => ({
     method: 'DELETE',
-    path: `/v1/mdmServers/${enc(a.mdm_server_id)}`,
+    path: `/v1/mdmServers/${enc(args.mdm_server_id)}`,
   }),
 };
 

@@ -134,18 +134,20 @@ const updateConfiguration: ToolDef<z.infer<typeof updateSchema>> = {
   },
 };
 
-const deleteConfiguration: ToolDef<{ configuration_id: string }> = {
+const deleteSchema = z.object({ configuration_id: configurationId });
+
+const deleteConfiguration: ToolDef<z.infer<typeof deleteSchema>> = {
   name: 'delete_configuration',
   description:
     'Delete a configuration. Destructive: needs ABM_ALLOW_DESTRUCTIVE and confirm: true.',
   kind: 'destructive',
   scopes: BUSINESS,
-  inputSchema: z.object({ configuration_id: configurationId }),
-  describeEffect: (a) =>
-    `delete_configuration will permanently delete configuration ${a.configuration_id}`,
-  buildRequest: (a) => ({
+  inputSchema: deleteSchema,
+  describeEffect: (args) =>
+    `delete_configuration will permanently delete configuration ${args.configuration_id}`,
+  buildRequest: (args) => ({
     method: 'DELETE',
-    path: `/v1/configurations/${enc(a.configuration_id)}`,
+    path: `/v1/configurations/${enc(args.configuration_id)}`,
   }),
 };
 

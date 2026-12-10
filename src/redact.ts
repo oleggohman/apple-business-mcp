@@ -1,6 +1,6 @@
 const MASKED_KEYS = new Set(['secret', 'newpassword', 'currentpassword', 'password']);
-// Keys whose string value is a base64 blob (certificate / profile payloads).
-const BLOB_KEYS = new Set(['configurationprofile', 'certificate', 'profile']);
+// scheme://userinfo@ at the start of a URL (webhook urls may embed credentials).
+const USERINFO_RE = /^([a-z][a-z0-9+.-]*:\/\/)[^/?#]*@/i;
 const BASE64_RE = /^[A-Za-z0-9+/\r\n]+={0,2}$/;
 const LONG_BLOB = 256;
 
@@ -17,12 +17,14 @@ function walk(value: unknown, key: string, parent: string): unknown {
   }
   if (typeof value !== 'string') return value;
   if (MASKED_KEYS.has(key)) return '<redacted>';
-  const isBlobKey = BLOB_KEYS.has(key) || (key === 'data' && parent === 'servercertificate');
+  // Keys whose string value is a base64 blob (profile / certificate payloads).
+  const isBlobKey =
+    key === 'configurationprofile' || (key === 'data' && parent === 'servercertificate');
   if (isBlobKey || (value.length >= LONG_BLOB && BASE64_RE.test(value))) return blob(value);
-  return value;
+  return value.replace(USERINFO_RE, '$1<redacted>@');
 }
 
-/** Deep copy with secrets, passwords and base64 payloads masked (for dry_run output). */
+/** Deep copy with secrets, passwords, URL credentials and base64 payloads masked (for dry_run output). */
 export function redact(value: unknown): unknown {
   return walk(value, '', '');
 }

@@ -57,7 +57,6 @@ export const identityReadTools: ToolDef[] = [
     {
       name: 'get_user',
       description: 'Get details for one user by id.',
-      scopes: BUSINESS,
       inputSchema: idSchema('user_id', 'The user id (from list_users).'),
     },
     (a) => `/v1/users/${enc(a.user_id)}`,
@@ -73,7 +72,6 @@ export const identityReadTools: ToolDef[] = [
     {
       name: 'get_user_group',
       description: 'Get details for one user group by id.',
-      scopes: BUSINESS,
       inputSchema: idSchema('user_group_id', 'The user group id (from list_user_groups).'),
     },
     (a) => `/v1/userGroups/${enc(a.user_group_id)}`,
@@ -85,7 +83,6 @@ export const identityReadTools: ToolDef[] = [
     idArg: 'user_group_id',
     idKey: 'userGroupId',
     rel: 'users',
-    key: 'users',
     idDescription: 'The user group id.',
   }),
   listTool({
@@ -99,7 +96,6 @@ export const identityReadTools: ToolDef[] = [
     {
       name: 'get_organizational_unit',
       description: 'Get details for one organizational unit by id.',
-      scopes: BUSINESS,
       inputSchema: idSchema('org_unit_id', 'The organizational unit id.'),
     },
     (a) => `/v1/organizationalUnits/${enc(a.org_unit_id)}`,
@@ -111,7 +107,6 @@ export const identityReadTools: ToolDef[] = [
     idArg: 'org_unit_id',
     idKey: 'organizationalUnitId',
     rel: 'users',
-    key: 'users',
     idDescription: 'The organizational unit id.',
   }),
   auditEvents,

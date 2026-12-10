@@ -120,9 +120,14 @@ describe('blueprint write tools', () => {
     });
 
     it('needs at least one of name/description', async () => {
-      const r = await run('update_blueprint', { blueprint_id: 'b1' });
-      expect(r.result.json.error).toBe('validation_error');
-      expect(r.calls).toHaveLength(0);
+      for (const extra of [{}, { dry_run: true }]) {
+        const r = await run('update_blueprint', { blueprint_id: 'b1', ...extra });
+        expect(r.result.json).toEqual({
+          error: 'validation_error',
+          message: 'Provide at least one of name or description',
+        });
+        expect(r.calls).toHaveLength(0);
+      }
     });
 
     it('does not expose relationship arguments', async () => {

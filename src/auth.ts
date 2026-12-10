@@ -1,7 +1,8 @@
 import { createPrivateKey, randomUUID, type KeyObject } from 'node:crypto';
 import { SignJWT } from 'jose';
-import { ABMConfigError, type Credentials } from './config.js';
-import { ABMAPIError } from './errors.js';
+import type { Credentials } from './config.js';
+import { ABMAPIError, ABMConfigError, errorMessage } from './errors.js';
+import { fetchWithTimeout, parseDetails } from './http.js';
 
 // Apple quirk: the token POST goes to the v1 path, but the assertion audience
 // must be the v2 URL.
@@ -13,6 +14,15 @@ const ASSERTION_REFRESH_EARLY_MS = 5 * 60_000;
 const TOKEN_REFRESH_EARLY_MS = 60_000;
 const DEFAULT_TOKEN_TTL_S = 3600;
 const TOKEN_TIMEOUT_MS = 30_000;
+
+/** Parses the EC private key; throws ABMConfigError when the PEM is unusable. */
+export function parsePrivateKey(pem: string): KeyObject {
+  try {
+    return createPrivateKey(pem);
+  } catch (e) {
+    throw new ABMConfigError(`Invalid private key PEM: ${errorMessage(e)}`);
+  }
+}
 
 export interface TokenProviderOptions {
   credentials: Credentials;
@@ -79,13 +89,7 @@ export class ABMTokenProvider {
   }
 
   private privateKey(): KeyObject {
-    if (!this.key) {
-      try {
-        this.key = createPrivateKey(this.credentials.privateKeyPem);
-      } catch (e) {
-        throw new ABMConfigError(`Invalid private key PEM: ${(e as Error).message}`);
-      }
-    }
+    this.key ??= parsePrivateKey(this.credentials.privateKeyPem);
     return this.key;
   }
 
@@ -98,44 +102,25 @@ export class ABMTokenProvider {
       client_assertion: assertion,
       scope: this.scope,
     });
-    // AbortController + setTimeout (not AbortSignal.timeout) so fake timers work.
-    // Without it a stalled token endpoint would hang every caller sharing inflight.
-    const controller = new AbortController();
-    let timedOut = false;
-    const timer = setTimeout(() => {
-      timedOut = true;
-      controller.abort();
-    }, TOKEN_TIMEOUT_MS);
-    let res: Response;
-    let text: string;
-    try {
-      res = await this.fetchFn(TOKEN_URL, {
+    // Without a timeout a stalled token endpoint would hang every caller sharing inflight.
+    const { status, text } = await fetchWithTimeout(
+      this.fetchFn,
+      TOKEN_URL,
+      {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: body.toString(),
-        signal: controller.signal,
-      });
-      text = await res.text();
-    } catch (e) {
-      if (timedOut) {
-        throw new ABMAPIError(0, `Token request timed out after ${TOKEN_TIMEOUT_MS} ms`);
-      }
-      throw e;
-    } finally {
-      clearTimeout(timer);
-    }
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(text);
-    } catch {
-      parsed = text.slice(0, 500);
-    }
-    if (res.status !== 200) {
-      throw new ABMAPIError(res.status, `Token request failed (HTTP ${res.status})`, parsed);
+      },
+      TOKEN_TIMEOUT_MS,
+      'Token request',
+    );
+    const parsed = parseDetails(text);
+    if (status !== 200) {
+      throw new ABMAPIError(status, `Token request failed (HTTP ${status})`, parsed);
     }
     const data = parsed as { access_token?: unknown; expires_in?: unknown };
     if (typeof data.access_token !== 'string' || !data.access_token) {
-      throw new ABMAPIError(res.status, 'Token response has no access_token', parsed);
+      throw new ABMAPIError(status, 'Token response has no access_token', parsed);
     }
     const ttl = typeof data.expires_in === 'number' ? data.expires_in : DEFAULT_TOKEN_TTL_S;
     this.token = { value: data.access_token, expiresAtMs: this.now() + ttl * 1000 };

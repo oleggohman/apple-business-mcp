@@ -1,17 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { ABMConfigError, errorMessage } from './errors.js';
+
+export { ABMConfigError };
 
 export type Env = Record<string, string | undefined>;
 export type FileReader = (path: string) => string;
-
-/** Raised when required configuration is missing or invalid. */
-export class ABMConfigError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'ABMConfigError';
-  }
-}
 
 export const SCOPE_HOSTS: Record<string, string> = {
   'business.api': 'https://api-business.apple.com',
@@ -61,7 +56,7 @@ export function readEnvFile(
   try {
     text = read(path);
   } catch (e) {
-    throw new ABMConfigError(`Cannot read env file ${path}: ${(e as Error).message}`);
+    throw new ABMConfigError(`Cannot read env file ${path}: ${errorMessage(e)}`);
   }
   const out: Record<string, string> = {};
   for (const rawLine of text.split(/\r?\n/)) {
@@ -115,7 +110,7 @@ export function loadRuntimeOptions(env: Env, read: FileReader = defaultReader): 
     merged = mergeEnvFile(env, read);
   } catch (e) {
     // Keep the server starting on the real env; requireHost reports this later.
-    envFileError = (e as Error).message;
+    envFileError = errorMessage(e);
   }
   const scope = (merged.ABM_SCOPE ?? '').trim() || DEFAULT_SCOPE;
   const defaultHost = SCOPE_HOSTS[scope];
@@ -155,9 +150,7 @@ export function loadCredentials(env: Env, read: FileReader = defaultReader): Cre
     try {
       pem = read(expandHome(pemPath));
     } catch (e) {
-      throw new ABMConfigError(
-        `Cannot read ABM_PRIVATE_KEY_PATH ${pemPath}: ${(e as Error).message}`,
-      );
+      throw new ABMConfigError(`Cannot read ABM_PRIVATE_KEY_PATH ${pemPath}: ${errorMessage(e)}`);
     }
   }
   const missing: string[] = [];

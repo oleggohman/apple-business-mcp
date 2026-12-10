@@ -1,5 +1,5 @@
 import type { ToolDef } from '../types.js';
-import { BUSINESS, enc, getTool, idSchema, listTool } from './helpers.js';
+import { enc, getTool, idSchema, listTool } from './helpers.js';
 
 export const catalogReadTools: ToolDef[] = [
   listTool({
@@ -13,7 +13,6 @@ export const catalogReadTools: ToolDef[] = [
     {
       name: 'get_configuration',
       description: 'Get details for one configuration by id.',
-      scopes: BUSINESS,
       inputSchema: idSchema('configuration_id', 'The configuration id.'),
     },
     (a) => `/v1/configurations/${enc(a.configuration_id)}`,
@@ -29,7 +28,6 @@ export const catalogReadTools: ToolDef[] = [
     {
       name: 'get_app',
       description: 'Get details for one app by id.',
-      scopes: BUSINESS,
       inputSchema: idSchema('app_id', 'The app id (from list_apps).'),
     },
     (a) => `/v1/apps/${enc(a.app_id)}`,
@@ -45,7 +43,6 @@ export const catalogReadTools: ToolDef[] = [
     {
       name: 'get_package',
       description: 'Get details for one package by id.',
-      scopes: BUSINESS,
       inputSchema: idSchema('package_id', 'The package id.'),
     },
     (a) => `/v1/packages/${enc(a.package_id)}`,

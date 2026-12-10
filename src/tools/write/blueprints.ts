@@ -1,12 +1,26 @@
 import { z } from 'zod';
+import { ToolValidationError } from '../../errors.js';
 import type { RequestSpec, ToolDef } from '../types.js';
 import { BUSINESS, enc } from '../read/helpers.js';
+
+const idList = (label: string) =>
+  z.array(z.string().min(1)).optional().describe(`Optional ${label} ids to attach when creating.`);
+
+// One optional id list per relation, keyed by its create_blueprint argument.
+const relationFields = {
+  app_ids: idList('app'),
+  configuration_ids: idList('configuration'),
+  device_ids: idList('device'),
+  package_ids: idList('package'),
+  user_group_ids: idList('user group'),
+  user_ids: idList('user'),
+};
 
 interface Relation {
   /** Tool-name suffix (add_blueprint_<kind>). */
   kind: string;
   /** create_blueprint argument holding initial ids. */
-  createArg: string;
+  createArg: keyof typeof relationFields;
   /** Apple relationship path segment and key; also the JSON:API type of the linked ids. */
   rel: string;
   label: string;
@@ -44,27 +58,13 @@ const RELATIONS: Relation[] = [
 const linkage = (type: string, ids: string[]) => ids.map((id) => ({ type, id }));
 const blueprintId = z.string().min(1).describe('The blueprint id (from list_blueprints).');
 
-// One optional id list per relation, keyed by its create_blueprint argument.
-const relationFields: Record<string, z.ZodOptional<z.ZodArray<z.ZodString>>> = Object.fromEntries(
-  RELATIONS.map((r) => [
-    r.createArg,
-    z
-      .array(z.string().min(1))
-      .optional()
-      .describe(`Optional ${r.label} ids to attach when creating.`),
-  ]),
-);
-
 const createSchema = z.object({
   name: z.string().min(1).describe('Blueprint name.'),
   description: z.string().optional().describe('Blueprint description.'),
   ...relationFields,
 });
 
-// The per-relation id lists are added to the shape dynamically, hence the index signature.
-type CreateArgs = z.infer<typeof createSchema> & Record<string, unknown>;
-
-const createBlueprint: ToolDef<CreateArgs> = {
+const createBlueprint: ToolDef<z.infer<typeof createSchema>> = {
   name: 'create_blueprint',
   description:
     'Create a blueprint, optionally attaching initial apps, configurations, devices, packages, user groups and users by id.',
@@ -76,7 +76,7 @@ const createBlueprint: ToolDef<CreateArgs> = {
     if (args.description !== undefined) attributes.description = args.description;
     const relationships: Record<string, unknown> = {};
     for (const r of RELATIONS) {
-      const ids = args[r.createArg] as string[] | undefined;
+      const ids = args[r.createArg];
       if (ids?.length) relationships[r.rel] = { data: linkage(r.rel, ids) };
     }
     const data: Record<string, unknown> = { type: 'blueprints', attributes };
@@ -85,15 +85,11 @@ const createBlueprint: ToolDef<CreateArgs> = {
   },
 };
 
-const updateSchema = z
-  .object({
-    blueprint_id: blueprintId,
-    name: z.string().min(1).optional().describe('New name.'),
-    description: z.string().optional().describe('New description.'),
-  })
-  .refine((a) => a.name !== undefined || a.description !== undefined, {
-    message: 'Provide at least one of name or description',
-  });
+const updateSchema = z.object({
+  blueprint_id: blueprintId,
+  name: z.string().min(1).optional().describe('New name.'),
+  description: z.string().optional().describe('New description.'),
+});
 
 const updateBlueprint: ToolDef<z.infer<typeof updateSchema>> = {
   name: 'update_blueprint',
@@ -106,6 +102,9 @@ const updateBlueprint: ToolDef<z.infer<typeof updateSchema>> = {
     const attributes: Record<string, unknown> = {};
     if (args.name !== undefined) attributes.name = args.name;
     if (args.description !== undefined) attributes.description = args.description;
+    if (!Object.keys(attributes).length) {
+      throw new ToolValidationError('Provide at least one of name or description');
+    }
     return {
       method: 'PATCH',
       path: `/v1/blueprints/${enc(args.blueprint_id)}`,
@@ -114,14 +113,17 @@ const updateBlueprint: ToolDef<z.infer<typeof updateSchema>> = {
   },
 };
 
-const deleteBlueprint: ToolDef<{ blueprint_id: string }> = {
+const deleteSchema = z.object({ blueprint_id: blueprintId });
+
+const deleteBlueprint: ToolDef<z.infer<typeof deleteSchema>> = {
   name: 'delete_blueprint',
   description: 'Delete a blueprint. Destructive: needs ABM_ALLOW_DESTRUCTIVE and confirm: true.',
   kind: 'destructive',
   scopes: BUSINESS,
-  inputSchema: z.object({ blueprint_id: blueprintId }),
-  describeEffect: (a) => `delete_blueprint will permanently delete blueprint ${a.blueprint_id}`,
-  buildRequest: (a) => ({ method: 'DELETE', path: `/v1/blueprints/${enc(a.blueprint_id)}` }),
+  inputSchema: deleteSchema,
+  describeEffect: (args) =>
+    `delete_blueprint will permanently delete blueprint ${args.blueprint_id}`,
+  buildRequest: (args) => ({ method: 'DELETE', path: `/v1/blueprints/${enc(args.blueprint_id)}` }),
 };
 
 const linkSchema = (label: string) =>
@@ -143,10 +145,10 @@ function linkTool(
     kind: 'write',
     scopes: BUSINESS,
     inputSchema: linkSchema(r.label),
-    buildRequest: (a) => ({
+    buildRequest: (args) => ({
       method: adding ? 'POST' : 'DELETE',
-      path: `/v1/blueprints/${enc(a.blueprint_id)}/relationships/${r.rel}`,
-      body: { data: linkage(r.rel, a.ids) },
+      path: `/v1/blueprints/${enc(args.blueprint_id)}/relationships/${r.rel}`,
+      body: { data: linkage(r.rel, args.ids) },
     }),
   };
 }
