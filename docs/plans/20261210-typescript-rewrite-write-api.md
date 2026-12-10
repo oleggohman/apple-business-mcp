@@ -140,11 +140,11 @@ Writes (kind):
 **Files:**
 - Create: `src/tools/types.ts`, `src/tools/register.ts`, `src/redact.ts`, `test/register.test.ts`, `test/redact.test.ts`, `test/helpers/fakeFetch.ts`, `test/helpers/mcp.ts`
 
-- [ ] write tests (in-memory MCP client) for every row of the gating decision table, incl. "mixed destructive type, flag off, confirm:true → destructive_disabled" and "mixed destructive type, flag off, dry_run → preview"
-- [ ] write tests: dry_run works with no credentials configured and makes no fetch call; scope filtering; error mapping (`isError` + JSON keys incl. validation_error); lazy client creation (missing creds → configuration_error on call, not at startup)
-- [ ] write tests for redaction (secret, passwords, base64 blobs)
-- [ ] implement `ToolDef` (incl. optional `isDestructive(args)` for mixed tools and `buildRequest(args)` separate from execution), `registerTools(server, defs, runtimeOptions, clientFactory)`, redaction helper
-- [ ] run tests - must pass before next task
+- [x] write tests (in-memory MCP client) for every row of the gating decision table, incl. "mixed destructive type, flag off, confirm:true → destructive_disabled" and "mixed destructive type, flag off, dry_run → preview"
+- [x] write tests: dry_run works with no credentials configured and makes no fetch call; scope filtering; error mapping (`isError` + JSON keys incl. validation_error); lazy client creation (missing creds → configuration_error on call, not at startup)
+- [x] write tests for redaction (secret, passwords, base64 blobs)
+- [x] implement `ToolDef` (incl. optional `isDestructive(args)` for mixed tools and `buildRequest(args)` separate from execution), `registerTools(server, defs, runtimeOptions, clientFactory)`, redaction helper
+- [x] run tests - must pass before next task
 
 ### Task 6: Server and stdio entry point
 **Files:**
