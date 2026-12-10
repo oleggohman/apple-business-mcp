@@ -1,0 +1,13 @@
+# Changelog
+
+## 2.0.0
+
+- Rewrite in TypeScript (ESM, Node 20+), published as `abm-mcp` and run with `npx` over stdio. Based on [o-sokhan/abm-mcp](https://github.com/o-sokhan/abm-mcp).
+- All 34 read tools of the Python version keep their names and output keys.
+- New reads (Apple Business API 2.9): `get_device_activation_lock_status`, `get_mdm_command_execution`, `list_webhooks`, `get_webhook`, `list_webhook_deliveries`. Filters added to `list_org_devices` and `list_mdm_enrolled_devices`.
+- New write tools: device activities, MDM commands, blueprints and linkages, configurations, MDM servers, webhooks. Off by default (`ABM_ALLOW_WRITES`); destructive operations also need `ABM_ALLOW_DESTRUCTIVE` and `confirm: true`; every write supports `dry_run`.
+- Apple School Manager scope (`school.api`) registers only the supported subset.
+- Behaviour change: error results now carry `isError: true`.
+- Behaviour change: no implicit `.env` loading from the working directory. Use `ABM_ENV_FILE` (credential and scope variables only).
+- Credentials are loaded lazily on the first API call, so the server starts without them.
+- Added `npm run smoke:live`, a read-only live check (needs `ABM_KEY_ID`).

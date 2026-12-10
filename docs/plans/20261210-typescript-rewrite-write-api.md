@@ -247,10 +247,10 @@ Writes (kind):
 - [x] run tests - must pass before next task
 
 ### Task 18: [Final] Update documentation
-- [ ] README: install (npx), env vars, Claude Desktop / Claude Code config snippets, read + write tool tables, safety model, school vs business, attribution to original project
-- [ ] CHANGELOG.md (2.0.0: TypeScript rewrite + write API; note `isError` behaviour change, no implicit `.env`), CLAUDE.md with project conventions
-- [ ] run tests - must pass (`npm test && npm run lint && npm run build`)
-- [ ] move this plan to `docs/plans/completed/`
+- [x] README: install (npx), env vars, Claude Desktop / Claude Code config snippets, read + write tool tables, safety model, school vs business, attribution to original project
+- [x] CHANGELOG.md (2.0.0: TypeScript rewrite + write API; note `isError` behaviour change, no implicit `.env`), CLAUDE.md with project conventions
+- [x] run tests - must pass (`npm test && npm run lint && npm run build`)
+- [x] move this plan to `docs/plans/completed/` (skipped - harness moves the plan after all phases)
 
 ## Post-Completion
 *Items requiring manual intervention or external systems*
