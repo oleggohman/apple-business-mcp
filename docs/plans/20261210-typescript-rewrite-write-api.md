@@ -239,12 +239,12 @@ Writes (kind):
 - [x] run tests - must pass before next task
 
 ### Task 17: Verify acceptance criteria
-- [ ] all 34 ported + 5 new read tools + all write tools registered under the right flags (list via in-memory client test)
-- [ ] verify gating matrix (writes off / writes on / writes+destructive) × (business / school)
-- [ ] run full suite: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`
-- [ ] `npm pack --dry-run` contains only dist, README, LICENSE, package.json
-- [ ] start built server over stdio and list tools via SDK client script
-- [ ] run tests - must pass before next task
+- [x] all 34 ported + 5 new read tools + all write tools registered under the right flags (list via in-memory client test)
+- [x] verify gating matrix (writes off / writes on / writes+destructive) × (business / school)
+- [x] run full suite: `npm test`, `npm run lint`, `npm run typecheck`, `npm run build`
+- [x] `npm pack --dry-run` contains only dist, README, LICENSE, package.json
+- [x] start built server over stdio and list tools via SDK client script
+- [x] run tests - must pass before next task
 
 ### Task 18: [Final] Update documentation
 - [ ] README: install (npx), env vars, Claude Desktop / Claude Code config snippets, read + write tool tables, safety model, school vs business, attribution to original project
