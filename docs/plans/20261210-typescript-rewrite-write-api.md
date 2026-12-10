@@ -123,10 +123,10 @@ Writes (kind):
 **Files:**
 - Create: `src/auth.ts`, `test/auth.test.ts`
 
-- [ ] write tests: assertion header (alg ES256, kid, typ JWT) and claims (sub=iss=client_id, aud=v2 URL, exp>now, jti) verified with generated P-256 key; assertion caching; token request form fields + URL; token cached until expiry-60s; refresh after expiry (fake clock); concurrent callers share one request; non-200 → ABMAPIError; invalid PEM → ABMConfigError
-- [ ] write test: SEC1 (`BEGIN EC PRIVATE KEY`) PEM also signs
-- [ ] implement with `crypto.createPrivateKey` + jose `SignJWT`, injectable `fetch` and `now`
-- [ ] run tests - must pass before next task
+- [x] write tests: assertion header (alg ES256, kid, typ JWT) and claims (sub=iss=client_id, aud=v2 URL, exp>now, jti) verified with generated P-256 key; assertion caching; token request form fields + URL; token cached until expiry-60s; refresh after expiry (fake clock); concurrent callers share one request; non-200 → ABMAPIError; invalid PEM → ABMConfigError
+- [x] write test: SEC1 (`BEGIN EC PRIVATE KEY`) PEM also signs
+- [x] implement with `crypto.createPrivateKey` + jose `SignJWT`, injectable `fetch` and `now`
+- [x] run tests - must pass before next task
 
 ### Task 4: HTTP client, pagination, errors
 **Files:**
