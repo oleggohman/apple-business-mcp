@@ -151,9 +151,9 @@ Writes (kind):
 - Create: `src/server.ts`, `test/server.test.ts`
 - Modify: `src/index.ts`
 
-- [ ] write test: `createServer(env, fetch)` exposes instructions text and the expected tool set per flags (in-memory client)
-- [ ] implement `server.ts` (McpServer + instructions describing read/write modes and safety) and `index.ts` (shebang, optional `ABM_ENV_FILE`, stdio transport)
-- [ ] run tests - must pass before next task
+- [x] write test: `createServer(env, fetch)` exposes instructions text and the expected tool set per flags (in-memory client)
+- [x] implement `server.ts` (McpServer + instructions describing read/write modes and safety) and `index.ts` (shebang, optional `ABM_ENV_FILE`, stdio transport)
+- [x] run tests - must pass before next task
 
 ### Task 7: Read tools — devices, MDM servers, activities, commands
 **Files:**
