@@ -208,9 +208,9 @@ Writes (kind):
 **Files:**
 - Create: `src/tools/write/configurations.ts`, `test/tools/write-configurations.test.ts`
 
-- [ ] write tests: create requires name + type (enum); profile required for CUSTOM_SETTING/CUSTOM_PROFILE (validation_error otherwise), optional for other types; profile from path (temp file) or base64; platforms enum; update partial attributes; delete destructive; missing file → readable error
-- [ ] implement 3 tools
-- [ ] run tests - must pass before next task
+- [x] write tests: create requires name + type (enum); profile required for CUSTOM_SETTING/CUSTOM_PROFILE (validation_error otherwise), optional for other types; profile from path (temp file) or base64; platforms enum; update partial attributes; delete destructive; missing file → readable error
+- [x] implement 3 tools
+- [x] run tests - must pass before next task
 
 ### Task 14: Write — MDM servers
 **Files:**

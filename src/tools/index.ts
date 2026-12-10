@@ -4,6 +4,7 @@ import { deviceReadTools } from './read/devices.js';
 import { identityReadTools } from './read/identity.js';
 import { webhookReadTools } from './read/webhooks.js';
 import { blueprintWriteTools } from './write/blueprints.js';
+import { configurationWriteTools } from './write/configurations.js';
 import { deviceActivityWriteTools } from './write/deviceActivities.js';
 import { mdmCommandWriteTools } from './write/mdmCommands.js';
 import type { ToolDef } from './types.js';
@@ -18,4 +19,5 @@ export const ALL_TOOLS: ToolDef[] = [
   ...deviceActivityWriteTools,
   ...mdmCommandWriteTools,
   ...blueprintWriteTools,
+  ...configurationWriteTools,
 ];
