@@ -102,13 +102,13 @@ Writes (kind):
 **Files:**
 - Create: `package.json`, `tsconfig.json`, `vitest.config.ts`, `eslint.config.js`, `.prettierrc`, `.gitignore`, `LICENSE`, `.env.example`, `src/index.ts`, `test/sanity.test.ts`
 
-- [ ] init npm package (ESM, bin `abm-mcp`, `"files": ["dist"]`, engines node>=20, scripts: build, test, lint, format, typecheck); devDep `tsx` for scripts
-- [ ] add deps/devDeps listed in Technical Details
-- [ ] LICENSE: MIT keeping "Copyright (c) 2026 Oleh Sokhan" and adding the rewrite's copyright line
-- [ ] `.gitignore` covers node_modules, dist, .env, *.pem, *.p8
-- [ ] `.env.example` with all env vars (no values)
-- [ ] write sanity test
-- [ ] run tests - must pass before next task (`npm test && npm run lint && npm run build`)
+- [x] init npm package (ESM, bin `abm-mcp`, `"files": ["dist"]`, engines node>=20, scripts: build, test, lint, format, typecheck); devDep `tsx` for scripts
+- [x] add deps/devDeps listed in Technical Details
+- [x] LICENSE: MIT keeping "Copyright (c) 2026 Oleh Sokhan" and adding the rewrite's copyright line
+- [x] `.gitignore` covers node_modules, dist, .env, *.pem, *.p8
+- [x] `.env.example` with all env vars (no values)
+- [x] write sanity test
+- [x] run tests - must pass before next task (`npm test && npm run lint && npm run build`)
 
 ### Task 2: Config loading
 **Files:**
