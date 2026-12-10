@@ -184,9 +184,9 @@ Writes (kind):
 **Files:**
 - Create: `src/tools/write/deviceActivities.ts`, `test/tools/write-device-activities.test.ts`
 
-- [ ] write tests: body shape for each activity type (matches Apple example in api reference); mdm_server_id required for ASSIGN*; deadline required, ISO, ≤90 days for *_DEADLINE; serial count bounds; destructive types: destructive_disabled when flag off, confirmation_required without confirm, executes with confirm; dry_run always previews; school scope allows only ASSIGN/UNASSIGN
-- [ ] implement `create_device_activity`
-- [ ] run tests - must pass before next task
+- [x] write tests: body shape for each activity type (matches Apple example in api reference); mdm_server_id required for ASSIGN*; deadline required, ISO, ≤90 days for *_DEADLINE; serial count bounds; destructive types: destructive_disabled when flag off, confirmation_required without confirm, executes with confirm; dry_run always previews; school scope allows only ASSIGN/UNASSIGN
+- [x] implement `create_device_activity`
+- [x] run tests - must pass before next task
 
 ### Task 11: Write — MDM commands
 **Files:**
