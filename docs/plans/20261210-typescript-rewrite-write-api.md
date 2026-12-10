@@ -232,11 +232,11 @@ Writes (kind):
 **Files:**
 - Create: `scripts/live-smoke.ts`, `test/live-smoke-args.test.ts`
 
-- [ ] script run as `ABM_ENV_FILE=~/.apple/apple_bussiness/.env ABM_PRIVATE_KEY_PATH=~/.apple/apple_bussiness/MCP.pem ABM_KEY_ID=<id> npm run smoke:live`; accepts `CLIENT_ID` alias for `ABM_CLIENT_ID`; `ABM_KEY_ID` must be supplied separately; fetches token, calls list_mdm_servers, list_org_devices(limit 5), list_blueprints(limit 5), and builds one write request via the tool def's `buildRequest` (dry_run path, no registration needed); prints counts only (no device data/secrets)
-- [ ] never registers writes as non-dry-run; refuses to run if ABM_ALLOW_DESTRUCTIVE is set
-- [ ] unit-test the env alias mapping
-- [ ] add `npm run smoke:live` (`tsx scripts/live-smoke.ts`, not part of `npm test`)
-- [ ] run tests - must pass before next task
+- [x] script run as `ABM_ENV_FILE=~/.apple/apple_bussiness/.env ABM_PRIVATE_KEY_PATH=~/.apple/apple_bussiness/MCP.pem ABM_KEY_ID=<id> npm run smoke:live`; accepts `CLIENT_ID` alias for `ABM_CLIENT_ID`; `ABM_KEY_ID` must be supplied separately; fetches token, calls list_mdm_servers, list_org_devices(limit 5), list_blueprints(limit 5), and builds one write request via the tool def's `buildRequest` (dry_run path, no registration needed); prints counts only (no device data/secrets)
+- [x] never registers writes as non-dry-run; refuses to run if ABM_ALLOW_DESTRUCTIVE is set
+- [x] unit-test the env alias mapping
+- [x] add `npm run smoke:live` (`tsx scripts/live-smoke.ts`, not part of `npm test`)
+- [x] run tests - must pass before next task
 
 ### Task 17: Verify acceptance criteria
 - [ ] all 34 ported + 5 new read tools + all write tools registered under the right flags (list via in-memory client test)
