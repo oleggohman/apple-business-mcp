@@ -32,8 +32,10 @@ function fail(body: ErrorBody): ToolResult {
 }
 
 function mapError(e: unknown): ToolResult {
-  if (e instanceof ABMConfigError) return fail({ error: 'configuration_error', message: e.message });
-  if (e instanceof ToolValidationError) return fail({ error: 'validation_error', message: e.message });
+  if (e instanceof ABMConfigError)
+    return fail({ error: 'configuration_error', message: e.message });
+  if (e instanceof ToolValidationError)
+    return fail({ error: 'validation_error', message: e.message });
   if (e instanceof ABMAPIError) {
     const body: ErrorBody = { error: 'api_error', message: e.message, status_code: e.statusCode };
     if (e.details !== undefined) body.details = e.details;
@@ -127,7 +129,8 @@ async function callTool(
 ): Promise<ToolResult> {
   const { dry_run: dryRun, confirm, ...rest } = raw;
   const parsed = def.inputSchema.safeParse(rest);
-  if (!parsed.success) return fail({ error: 'validation_error', message: formatIssues(parsed.error) });
+  if (!parsed.success)
+    return fail({ error: 'validation_error', message: formatIssues(parsed.error) });
   const args = parsed.data;
 
   if (def.kind === 'read') return ok(await run(def, args, clientFactory));

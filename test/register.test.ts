@@ -88,12 +88,7 @@ describe('registration by flags and scope', () => {
 
   it('lists writes (but not pure-destructive tools) when only writes are on', async () => {
     const { mcp } = await setup({ allowWrites: true });
-    expect(await mcp.names()).toEqual([
-      'create_thing',
-      'get_thing',
-      'list_webhooks',
-      'run_thing',
-    ]);
+    expect(await mcp.names()).toEqual(['create_thing', 'get_thing', 'list_webhooks', 'run_thing']);
   });
 
   it('lists everything when writes and destructive are on', async () => {
@@ -278,11 +273,18 @@ describe('error mapping and lazy client', () => {
         throw new ToolValidationError('deadline is required');
       },
     };
-    const mcp = await connect([picky], runtimeOptions({ allowWrites: true }), () => fakeApi().client);
+    const mcp = await connect(
+      [picky],
+      runtimeOptions({ allowWrites: true }),
+      () => fakeApi().client,
+    );
     for (const extra of [{}, { dry_run: true }]) {
       const res = await mcp.call('create_thing', { name: 'a', ...extra });
       expect(res.isError).toBe(true);
-      expect(res.json).toMatchObject({ error: 'validation_error', message: 'deadline is required' });
+      expect(res.json).toMatchObject({
+        error: 'validation_error',
+        message: 'deadline is required',
+      });
     }
   });
 

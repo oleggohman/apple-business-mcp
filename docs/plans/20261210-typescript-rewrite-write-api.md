@@ -159,9 +159,9 @@ Writes (kind):
 **Files:**
 - Create: `src/tools/read/devices.ts`, `test/tools/read-devices.test.ts`
 
-- [ ] write table-driven tests asserting method/path/query/output key for: list_mdm_servers, get_mdm_server, list_devices_for_mdm_server, list_org_devices (+ filters), get_org_device, get_device_assigned_server(_id), get_device_applecare_coverage, get_device_activity, get_device_activation_lock_status, list_mdm_enrolled_devices (+ filters, unknown filter key rejected), get_mdm_enrolled_device_details, get_mdm_command_execution
-- [ ] implement; output keys and defaults (limit 100/200/0) match Python version; ids URL-encoded
-- [ ] run tests - must pass before next task
+- [x] write table-driven tests asserting method/path/query/output key for: list_mdm_servers, get_mdm_server, list_devices_for_mdm_server, list_org_devices (+ filters), get_org_device, get_device_assigned_server(_id), get_device_applecare_coverage, get_device_activity, get_device_activation_lock_status, list_mdm_enrolled_devices (+ filters, unknown filter key rejected), get_mdm_enrolled_device_details, get_mdm_command_execution
+- [x] implement; output keys and defaults (limit 100/200/0) match Python version; ids URL-encoded
+- [x] run tests - must pass before next task
 
 ### Task 8: Read tools — blueprints, configurations, apps, packages, users, groups, OUs, audit
 **Files:**
