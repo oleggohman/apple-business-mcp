@@ -224,9 +224,9 @@ Writes (kind):
 **Files:**
 - Create: `src/tools/write/webhooks.ts`, `test/tools/write-webhooks.test.ts`
 
-- [ ] write tests: create requires name/enabled/event_types/secret/https url; update partial; delete destructive; ping_webhook body; redeliver_webhook_delivery body (template relationship); secret redacted in dry_run
-- [ ] implement 5 tools
-- [ ] run tests - must pass before next task
+- [x] write tests: create requires name/enabled/event_types/secret/https url; update partial; delete destructive; ping_webhook body; redeliver_webhook_delivery body (template relationship); secret redacted in dry_run
+- [x] implement 5 tools
+- [x] run tests - must pass before next task
 
 ### Task 16: Live read-only smoke script
 **Files:**

@@ -8,6 +8,7 @@ import { configurationWriteTools } from './write/configurations.js';
 import { deviceActivityWriteTools } from './write/deviceActivities.js';
 import { mdmCommandWriteTools } from './write/mdmCommands.js';
 import { mdmServerWriteTools } from './write/mdmServers.js';
+import { webhookWriteTools } from './write/webhooks.js';
 import type { ToolDef } from './types.js';
 
 /** Every tool definition; the per-domain modules are added task by task. */
@@ -22,4 +23,5 @@ export const ALL_TOOLS: ToolDef[] = [
   ...blueprintWriteTools,
   ...configurationWriteTools,
   ...mdmServerWriteTools,
+  ...webhookWriteTools,
 ];
