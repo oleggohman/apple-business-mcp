@@ -26,7 +26,8 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "typecheck": "tsc --noEmit",
-    "smoke:live": "tsx scripts/live-smoke.ts"
+    "smoke:live": "tsx scripts/live-smoke.ts",
+    "pack:mcpb": "npm run build && tsx scripts/pack-mcpb.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",

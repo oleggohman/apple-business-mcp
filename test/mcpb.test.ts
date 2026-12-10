@@ -1,9 +1,10 @@
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { getMcpConfigForManifest, MANIFEST_SCHEMAS } from '@anthropic-ai/mcpb';
+import { getMcpConfigForManifest, MANIFEST_SCHEMAS, unpackExtension } from '@anthropic-ai/mcpb';
 import type { McpbManifestAny } from '@anthropic-ai/mcpb';
 import { afterAll, describe, expect, it } from 'vitest';
+import { packMcpb } from '../scripts/pack-mcpb.js';
 import { loadRuntimeOptions } from '../src/config.js';
 
 const ROOT = join(import.meta.dirname, '..');
@@ -160,5 +161,39 @@ describe('mcpb env substitution', () => {
     const opts = loadRuntimeOptions((await resolve({ allow_writes: true })).env ?? {});
     expect(opts.allowWrites).toBe(true);
     expect(opts.allowDestructive).toBe(false);
+  });
+});
+
+describe('packMcpb', () => {
+  const tmp = mkdtempSync(join(tmpdir(), 'abm-mcpb-pack-test-'));
+  afterAll(() => rmSync(tmp, { recursive: true, force: true }));
+
+  it('packs exactly the allow-listed files', async () => {
+    const outDir = join(tmp, 'out');
+    mkdirSync(outDir);
+    const out = await packMcpb({ outDir });
+    expect(out).toBe(join(outDir, `abm-mcp-${pkg.version}.mcpb`));
+
+    const unpacked = join(tmp, 'unpacked');
+    expect(await unpackExtension({ mcpbPath: out, outputDir: unpacked, silent: true })).toBe(true);
+    const files = readdirSync(unpacked, { recursive: true, withFileTypes: true })
+      .filter((d) => d.isFile())
+      .map((d) => join(d.parentPath, d.name).slice(unpacked.length + 1))
+      .sort();
+    expect(files).toEqual([
+      'LICENSE',
+      'README.md',
+      'THIRD_PARTY_NOTICES',
+      'dist/index.js',
+      'manifest.json',
+    ]);
+    expect(JSON.parse(readFileSync(join(unpacked, 'manifest.json'), 'utf8'))).toEqual(manifest);
+  }, 30_000);
+
+  it('fails clearly when dist/index.js is missing', async () => {
+    const root = join(tmp, 'root');
+    mkdirSync(join(root, 'mcpb'), { recursive: true });
+    writeFileSync(join(root, 'mcpb/manifest.json'), JSON.stringify(manifest));
+    await expect(packMcpb({ outDir: tmp, root })).rejects.toThrow('dist/index.js');
   });
 });

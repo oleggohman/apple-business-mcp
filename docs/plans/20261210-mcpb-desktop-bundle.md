@@ -91,12 +91,12 @@
 - Modify: `package.json` (script `pack:mcpb`)
 - Modify: `test/mcpb.test.ts`
 
-- [ ] write the pack test (30 s timeout): `packMcpb({ outDir: tmp })` returns `<tmp>/abm-mcp-<version>.mcpb`; `unpackExtension` (assert it resolves `true`) into another temp dir lists exactly manifest.json, dist/index.js, LICENSE, THIRD_PARTY_NOTICES, README.md; unpacked manifest equals `mcpb/manifest.json`
-- [ ] write the error test: `packMcpb({ outDir: tmp, root: <temp root with manifest but no dist/index.js> })` rejects with a message naming `dist/index.js`
-- [ ] run tests, confirm they fail
-- [ ] implement `scripts/pack-mcpb.ts` as in Solution Overview, `main()` only when executed directly (like `scripts/live-smoke.ts`)
-- [ ] add the `pack:mcpb` npm script
-- [ ] run tests - must pass before task 3
+- [x] write the pack test (30 s timeout): `packMcpb({ outDir: tmp })` returns `<tmp>/abm-mcp-<version>.mcpb`; `unpackExtension` (assert it resolves `true`) into another temp dir lists exactly manifest.json, dist/index.js, LICENSE, THIRD_PARTY_NOTICES, README.md; unpacked manifest equals `mcpb/manifest.json`
+- [x] write the error test: `packMcpb({ outDir: tmp, root: <temp root with manifest but no dist/index.js> })` rejects with a message naming `dist/index.js`
+- [x] run tests, confirm they fail
+- [x] implement `scripts/pack-mcpb.ts` as in Solution Overview, `main()` only when executed directly (like `scripts/live-smoke.ts`)
+- [x] add the `pack:mcpb` npm script
+- [x] run tests - must pass before task 3
 
 ### Task 3: Verify acceptance criteria
 - [ ] `npm run pack:mcpb` writes `dist/abm-mcp-<version>.mcpb`; `npx mcpb info` on it shows the expected files and size
