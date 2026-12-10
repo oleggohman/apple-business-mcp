@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.0.0
+## 2.0.0 - 2026-12-10
 
 - Rewrite in TypeScript (ESM, Node 20+), published as `abm-mcp` and run with `npx` over stdio. Based on [o-sokhan/abm-mcp](https://github.com/o-sokhan/abm-mcp).
 - All 34 read tools of the Python version keep their names and output keys.
@@ -11,3 +11,5 @@
 - Behaviour change: no implicit `.env` loading from the working directory. Use `ABM_ENV_FILE` (credential and scope variables only).
 - Credentials are loaded lazily on the first API call, so the server starts without them.
 - Added `npm run smoke:live`, a read-only live check (needs `ABM_KEY_ID`).
+- Tool arguments are strict: unknown arguments and non-boolean `dry_run` / `confirm` values are rejected with `validation_error`.
+- Token requests time out after 30 s; pagination fails instead of looping when `links.next` repeats; `profile_path` / `certificate_path` files are limited to 5 MB.

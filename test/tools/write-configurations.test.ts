@@ -1,7 +1,7 @@
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import type { RuntimeOptions } from '../../src/config.js';
 import { configurationWriteTools } from '../../src/tools/write/configurations.js';
 import { fakeApi } from '../helpers/fakeFetch.js';
@@ -23,8 +23,14 @@ const path = (url: string) => new URL(url).pathname;
 const PLIST = '<?xml version="1.0"?><plist></plist>';
 const B64 = Buffer.from(PLIST).toString('base64');
 
+const tempDirs: string[] = [];
+afterAll(() => {
+  for (const dir of tempDirs) rmSync(dir, { recursive: true, force: true });
+});
+
 function tempProfile(content = PLIST, file = 'Settings.mobileconfig'): string {
   const dir = mkdtempSync(join(tmpdir(), 'abm-cfg-'));
+  tempDirs.push(dir);
   const full = join(dir, file);
   writeFileSync(full, content);
   return full;
@@ -285,5 +291,73 @@ describe('configuration write tools', () => {
       expect(r.result.json).toMatchObject({ dry_run: true, method: 'DELETE' });
       expect(r.calls).toHaveLength(0);
     });
+  });
+});
+
+describe('configuration write tools: profile argument rules', () => {
+  it('rejects filename without a profile', async () => {
+    for (const [name, args] of [
+      ['create_configuration', { name: 'x', type: 'WIFI', filename: 'a.mobileconfig' }],
+      ['update_configuration', { configuration_id: 'c1', name: 'n', filename: 'a.mobileconfig' }],
+    ] as const) {
+      const r = await run(name, args);
+      expect(r.result.json.error).toBe('validation_error');
+      expect(r.result.json.message).toBe('filename needs profile_path or profile_base64');
+      expect(r.calls).toHaveLength(0);
+    }
+  });
+
+  it('an explicit filename overrides the file name of profile_path', async () => {
+    const r = await run('create_configuration', {
+      name: 'x',
+      type: 'CUSTOM_PROFILE',
+      profile_path: tempProfile(),
+      filename: 'Renamed.mobileconfig',
+    });
+    expect(r.calls[0]?.body).toMatchObject({
+      data: {
+        attributes: {
+          customSettingsValues: { configurationProfile: B64, filename: 'Renamed.mobileconfig' },
+        },
+      },
+    });
+  });
+
+  it('rejects a profile_path file larger than 5 MB, also in dry_run', async () => {
+    const big = tempProfile('x'.repeat(5 * 1024 * 1024 + 1), 'Big.mobileconfig');
+    for (const extra of [{}, { dry_run: true }]) {
+      const r = await run('create_configuration', {
+        name: 'x',
+        type: 'CUSTOM_PROFILE',
+        profile_path: big,
+        ...extra,
+      });
+      expect(r.result.json.error).toBe('validation_error');
+      expect(r.result.json.message).toMatch(/profile_path .*larger than 5 MB/);
+      expect(r.calls).toHaveLength(0);
+    }
+  });
+
+  it.each(['/dev/null', tmpdir()])('rejects %s (not a regular file)', async (path) => {
+    const r = await run('create_configuration', {
+      name: 'x',
+      type: 'CUSTOM_PROFILE',
+      profile_path: path,
+      dry_run: true,
+    });
+    expect(r.result.json.error).toBe('validation_error');
+    expect(r.result.json.message).toMatch(/not a regular file/);
+    expect(r.calls).toHaveLength(0);
+  });
+
+  it('rejects a misspelt key and sends nothing', async () => {
+    const r = await run('create_configuration', {
+      name: 'x',
+      type: 'WIFI',
+      platform: ['PLATFORM_IOS'],
+    });
+    expect(r.result.json.error).toBe('validation_error');
+    expect(r.result.json.message).toContain('platform');
+    expect(r.calls).toHaveLength(0);
   });
 });

@@ -20,7 +20,7 @@ export function runtimeOptions(over: Partial<RuntimeOptions> = {}): RuntimeOptio
 export async function connect(
   defs: ToolDef[],
   options: RuntimeOptions,
-  clientFactory: () => ABMClient | Promise<ABMClient>,
+  clientFactory: () => ABMClient,
 ) {
   const server = new McpServer({ name: 'test', version: '0.0.0' });
   registerTools(server, defs, options, clientFactory);

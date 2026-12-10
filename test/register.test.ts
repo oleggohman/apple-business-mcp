@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { ABMConfigError } from '../src/config.js';
 import { ABMAPIError, ToolValidationError } from '../src/errors.js';
@@ -70,13 +70,24 @@ const defs = [
   businessOnlyRead,
 ] as unknown as ToolDef[];
 
+const open: { close(): Promise<void> }[] = [];
+const connectTracked: typeof connect = async (...args) => {
+  const mcp = await connect(...args);
+  open.push(mcp);
+  return mcp;
+};
+
+afterEach(async () => {
+  await Promise.all(open.splice(0).map((m) => m.close()));
+});
+
 async function setup(
   over: Parameters<typeof runtimeOptions>[0] = {},
   respond?: Parameters<typeof fakeApi>[0],
 ) {
   const api = fakeApi(respond);
   const factory = vi.fn(() => api.client);
-  const mcp = await connect(defs, runtimeOptions(over), factory);
+  const mcp = await connectTracked(defs, runtimeOptions(over), factory);
   return { ...api, factory, mcp };
 }
 
@@ -171,15 +182,15 @@ describe('gating decision table', () => {
   });
 
   it.each([
-    ['run_thing', { type: 'ERASE' }],
-    ['delete_thing', { id: '7' }],
-  ])('%s destructive on, no confirm -> confirmation_required', async (name, args) => {
+    ['run_thing', { type: 'ERASE' }, 'Erases the device'],
+    ['delete_thing', { id: '7' }, 'Permanently deletes thing 7'],
+  ])('%s destructive on, no confirm -> confirmation_required', async (name, args, effect) => {
     const { mcp, calls } = await setup({ allowWrites: true, allowDestructive: true });
     for (const extra of [{}, { confirm: false }]) {
       const res = await mcp.call(name, { ...args, ...extra });
       expect(res.isError).toBe(true);
       expect(res.json.error).toBe('confirmation_required');
-      expect(res.json.message).toMatch(/Erases the device|Permanently deletes thing 7/);
+      expect(res.json.message).toContain(effect);
     }
     expect(calls).toHaveLength(0);
   });
@@ -206,6 +217,10 @@ describe('gating decision table', () => {
     const { mcp, calls } = await setup({ allowWrites: true });
     const res = await mcp.call('delete_thing', { id: '7', confirm: true });
     expect(res.isError).toBe(true);
+    expect(res.json).toEqual({
+      error: 'validation_error',
+      message: 'Unknown or disabled tool: delete_thing',
+    });
     expect(calls).toHaveLength(0);
   });
 });
@@ -215,7 +230,7 @@ describe('dry_run without credentials', () => {
     const factory = vi.fn(() => {
       throw new ABMConfigError('Missing required configuration: ABM_CLIENT_ID');
     });
-    const mcp = await connect(defs, runtimeOptions({ allowWrites: true }), factory);
+    const mcp = await connectTracked(defs, runtimeOptions({ allowWrites: true }), factory);
     const res = await mcp.call('create_thing', { name: 'a', dry_run: true });
     expect(res.isError).toBe(false);
     expect(factory).not.toHaveBeenCalled();
@@ -227,7 +242,7 @@ describe('error mapping and lazy client', () => {
     const factory = vi.fn(() => {
       throw new ABMConfigError('Missing required configuration: ABM_CLIENT_ID');
     });
-    const mcp = await connect(defs, runtimeOptions(), factory);
+    const mcp = await connectTracked(defs, runtimeOptions(), factory);
     await mcp.names();
     expect(factory).not.toHaveBeenCalled();
     const res = await mcp.call('get_thing', { id: '1' });
@@ -245,7 +260,7 @@ describe('error mapping and lazy client', () => {
         throw new ABMAPIError(404, 'Not found: /v1/things/1', { errors: [{ code: 'X' }] });
       },
     };
-    const mcp = await connect([failing], runtimeOptions(), () => fakeApi().client);
+    const mcp = await connectTracked([failing], runtimeOptions(), () => fakeApi().client);
     const res = await mcp.call('get_thing', { id: '1' });
     expect(res.isError).toBe(true);
     expect(res.json).toEqual({
@@ -273,7 +288,7 @@ describe('error mapping and lazy client', () => {
         throw new ToolValidationError('deadline is required');
       },
     };
-    const mcp = await connect(
+    const mcp = await connectTracked(
       [picky],
       runtimeOptions({ allowWrites: true }),
       () => fakeApi().client,
@@ -292,6 +307,10 @@ describe('error mapping and lazy client', () => {
     const { mcp } = await setup();
     const res = await mcp.call('nope');
     expect(res.isError).toBe(true);
+    expect(res.json).toEqual({
+      error: 'validation_error',
+      message: 'Unknown or disabled tool: nope',
+    });
   });
 
   it('read tool output is returned as JSON text', async () => {
@@ -299,5 +318,96 @@ describe('error mapping and lazy client', () => {
     const res = await mcp.call('get_thing', { id: '1' });
     expect(res.json).toEqual({ data: { id: '1' } });
     expect(calls[0]?.url).toBe('https://api-business.apple.com/v1/things/1');
+  });
+});
+
+describe('strict arguments', () => {
+  const on = { allowWrites: true, allowDestructive: true };
+  const targets: [string, Record<string, unknown>][] = [
+    ['create_thing', { name: 'a' }],
+    ['delete_thing', { id: '7' }],
+    ['run_thing', { type: 'ERASE' }],
+    ['run_thing', { type: 'SAFE' }],
+  ];
+  const notBoolean: unknown[] = ['true', 1, null, 'false', 0];
+
+  it.each(targets)(
+    '%s %j rejects a non-boolean dry_run without any HTTP call',
+    async (name, args) => {
+      const { mcp, calls, factory } = await setup(on);
+      for (const value of notBoolean) {
+        for (const extra of [{}, { confirm: true }]) {
+          if ('confirm' in extra && name === 'create_thing') continue;
+          const res = await mcp.call(name, { ...args, ...extra, dry_run: value });
+          expect(res.isError).toBe(true);
+          expect(res.json.error).toBe('validation_error');
+          expect(res.json.message).toContain('dry_run');
+        }
+      }
+      expect(calls).toHaveLength(0);
+      expect(factory).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(targets.slice(1))('%s %j rejects a non-boolean confirm', async (name, args) => {
+    const { mcp, calls } = await setup(on);
+    for (const value of notBoolean) {
+      const res = await mcp.call(name, { ...args, confirm: value });
+      expect(res.isError).toBe(true);
+      expect(res.json.error).toBe('validation_error');
+      expect(res.json.message).toContain('confirm');
+    }
+    expect(calls).toHaveLength(0);
+  });
+
+  it('delete_thing {dry_run: "true", confirm: true} sends nothing', async () => {
+    const { mcp, calls } = await setup(on);
+    const res = await mcp.call('delete_thing', { id: '7', dry_run: 'true', confirm: true });
+    expect(res.json.error).toBe('validation_error');
+    expect(calls).toHaveLength(0);
+  });
+
+  it.each([
+    ['create_thing', { name: 'a', dryRun: true }, 'dryRun'],
+    ['delete_thing', { id: '7', confirm: true, dryrun: true }, 'dryrun'],
+    ['run_thing', { type: 'ERASE', confirm: true, Type: 'SAFE' }, 'Type'],
+    ['create_thing', { name: 'a', confirm: true }, 'confirm'],
+    ['get_thing', { id: '1', dry_run: true }, 'dry_run'],
+    ['get_thing', { id: '1', ID: '2' }, 'ID'],
+  ])('%s %j rejects the unknown argument', async (name, args, key) => {
+    const { mcp, calls } = await setup(on);
+    const res = await mcp.call(name, args);
+    expect(res.isError).toBe(true);
+    expect(res.json.error).toBe('validation_error');
+    expect(res.json.message).toContain(`Unknown argument(s): ${key}`);
+    expect(calls).toHaveLength(0);
+  });
+
+  it('advertises additionalProperties: false', async () => {
+    const { mcp } = await setup(on);
+    const tools = (await mcp.client.listTools()).tools;
+    expect(tools.every((t) => t.inputSchema.additionalProperties === false)).toBe(true);
+  });
+
+  it('fails closed for a tool whose inputSchema is not an object schema', async () => {
+    const api = fakeApi();
+    const odd = { ...(writeTool as unknown as ToolDef), inputSchema: z.any() } as ToolDef;
+    const mcp = await connectTracked([odd], runtimeOptions(on), () => api.client);
+    const res = await mcp.call('create_thing', { name: 'a' });
+    expect(res.isError).toBe(true);
+    expect(res.json.message).toContain('z.object');
+    expect(api.calls).toHaveLength(0);
+  });
+
+  it('maps a non-API failure (e.g. network error) to api_error without status_code', async () => {
+    const failing: ToolDef = {
+      ...(readTool as unknown as ToolDef),
+      async handler() {
+        throw new TypeError('fetch failed');
+      },
+    };
+    const mcp = await connectTracked([failing], runtimeOptions(), () => fakeApi().client);
+    const res = await mcp.call('get_thing', { id: '1' });
+    expect(res.json).toEqual({ error: 'api_error', message: 'fetch failed' });
   });
 });

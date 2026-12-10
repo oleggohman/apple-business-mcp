@@ -25,6 +25,8 @@ export interface RuntimeOptions {
   /** Resolved API host (no trailing slash); undefined when hostError is set. */
   host?: string;
   hostError?: string;
+  /** Set when ABM_ENV_FILE could not be read at startup; reported on the first API call. */
+  envFileError?: string;
   allowWrites: boolean;
   allowDestructive: boolean;
 }
@@ -46,9 +48,12 @@ const ENV_FILE_KEYS = new Set([
   'ABM_API_HOST',
 ]);
 
-const defaultReader: FileReader = (path) => readFileSync(path, 'utf8');
+export const defaultReader: FileReader = (path) => readFileSync(path, 'utf8');
 
-/** Pure KEY=VALUE parser (comments, export prefix, single/double quotes). */
+/**
+ * Pure KEY=VALUE parser (comments, export prefix, single/double quotes). Values
+ * are single-line; \n inside double quotes becomes a newline (inline PEM).
+ */
 export function readEnvFile(
   path: string,
   read: FileReader = defaultReader,
@@ -70,6 +75,7 @@ export function readEnvFile(
     const quote = value[0];
     if ((quote === '"' || quote === "'") && value.indexOf(quote, 1) > 0) {
       value = value.slice(1, value.indexOf(quote, 1));
+      if (quote === '"') value = value.replace(/\\n/g, '\n');
     } else {
       value = value.replace(/\s+#.*$/, '').trim();
     }
@@ -99,9 +105,16 @@ function parseBool(value: string | undefined): boolean {
   return ['true', '1', 'yes'].includes((value ?? '').trim().toLowerCase());
 }
 
-/** Never throws for missing credentials; used at startup to choose tools. */
+/** Never throws; used at startup to choose tools. */
 export function loadRuntimeOptions(env: Env, read: FileReader = defaultReader): RuntimeOptions {
-  const merged = mergeEnvFile(env, read);
+  let merged = env;
+  let envFileError: string | undefined;
+  try {
+    merged = mergeEnvFile(env, read);
+  } catch (e) {
+    // Keep the server starting on the real env; requireHost reports this later.
+    envFileError = (e as Error).message;
+  }
   const scope = (merged.ABM_SCOPE ?? '').trim() || DEFAULT_SCOPE;
   const override = (merged.ABM_API_HOST ?? '').trim().replace(/\/+$/, '');
   const options: RuntimeOptions = {
@@ -109,6 +122,7 @@ export function loadRuntimeOptions(env: Env, read: FileReader = defaultReader): 
     allowWrites: parseBool(env.ABM_ALLOW_WRITES),
     allowDestructive: parseBool(env.ABM_ALLOW_DESTRUCTIVE),
   };
+  if (envFileError) options.envFileError = envFileError;
   const host = override || SCOPE_HOSTS[scope];
   if (host) {
     options.host = host;
@@ -116,6 +130,16 @@ export function loadRuntimeOptions(env: Env, read: FileReader = defaultReader): 
     options.hostError = `Unknown scope '${scope}'; set ABM_API_HOST explicitly or use one of: ${Object.keys(SCOPE_HOSTS).join(', ')}`;
   }
   return options;
+}
+
+/** Returns the resolved API host or throws the configuration problem found at startup. */
+export function requireHost(options: RuntimeOptions): string {
+  if (options.envFileError) {
+    // Scope and host may live in that file, so the startup choice cannot be trusted.
+    throw new ABMConfigError(`${options.envFileError} (fix ABM_ENV_FILE and restart the server)`);
+  }
+  if (!options.host) throw new ABMConfigError(options.hostError ?? 'Unresolved API host');
+  return options.host;
 }
 
 /** Lazy: called on the first real API call. Lists all missing vars at once. */

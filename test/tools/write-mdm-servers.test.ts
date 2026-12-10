@@ -1,7 +1,7 @@
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import type { RuntimeOptions } from '../../src/config.js';
 import { mdmServerWriteTools } from '../../src/tools/write/mdmServers.js';
 import { fakeApi } from '../helpers/fakeFetch.js';
@@ -23,8 +23,14 @@ const path = (url: string) => new URL(url).pathname;
 const CERT = 'MIIB-fake-certificate-bytes';
 const B64 = Buffer.from(CERT).toString('base64');
 
+const tempDirs: string[] = [];
+afterAll(() => {
+  for (const dir of tempDirs) rmSync(dir, { recursive: true, force: true });
+});
+
 function tempCert(content = CERT, file = 'token.pem'): string {
   const dir = mkdtempSync(join(tmpdir(), 'abm-mdm-'));
+  tempDirs.push(dir);
   const full = join(dir, file);
   writeFileSync(full, content);
   return full;
@@ -211,5 +217,52 @@ describe('mdm server write tools', () => {
       expect(r.result.json.dry_run).toBe(true);
       expect(r.calls).toHaveLength(0);
     });
+  });
+});
+
+describe('mdm server write tools: certificate argument rules', () => {
+  it('rejects certificate_name without a certificate', async () => {
+    const r = await run('update_mdm_server', {
+      mdm_server_id: 's1',
+      server_name: 'n',
+      certificate_name: 'c.pem',
+    });
+    expect(r.result.json.error).toBe('validation_error');
+    expect(r.result.json.message).toBe(
+      'certificate_name needs certificate_path or certificate_base64',
+    );
+    expect(r.calls).toHaveLength(0);
+  });
+
+  it('an explicit certificate_name overrides the file name of certificate_path', async () => {
+    const r = await run('create_mdm_server', {
+      server_name: 'MDM',
+      certificate_path: tempCert(),
+      certificate_name: 'renamed.pem',
+    });
+    expect(r.calls[0]?.body).toMatchObject({
+      data: { attributes: { serverCertificate: { name: 'renamed.pem', data: B64 } } },
+    });
+  });
+
+  it('rejects a certificate_path file larger than 5 MB', async () => {
+    const r = await run('create_mdm_server', {
+      server_name: 'MDM',
+      certificate_path: tempCert('x'.repeat(5 * 1024 * 1024 + 1), 'big.pem'),
+    });
+    expect(r.result.json.error).toBe('validation_error');
+    expect(r.result.json.message).toMatch(/certificate_path .*larger than 5 MB/);
+    expect(r.calls).toHaveLength(0);
+  });
+
+  it('rejects a misspelt key and sends nothing', async () => {
+    const r = await run('update_mdm_server', {
+      mdm_server_id: 's1',
+      server_name: 'y',
+      serverName: 'x',
+    });
+    expect(r.result.json.error).toBe('validation_error');
+    expect(r.result.json.message).toContain('serverName');
+    expect(r.calls).toHaveLength(0);
   });
 });

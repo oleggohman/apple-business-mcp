@@ -224,3 +224,17 @@ describe('ported tool set', () => {
     expect(names).toContain('list_org_devices');
   });
 });
+
+describe('path-traversal ids', () => {
+  it.each([
+    ['get_blueprint', { blueprint_id: '..' }],
+    ['get_blueprint', { blueprint_id: '.' }],
+    ['list_blueprint_user_ids', { blueprint_id: '..' }],
+    ['get_user', { user_id: '..' }],
+  ])('%s %j is a validation_error with no HTTP call', async (name, args) => {
+    const r = await run(name, args);
+    expect(r.result.isError).toBe(true);
+    expect(r.result.json.error).toBe('validation_error');
+    expect(r.calls).toHaveLength(0);
+  });
+});

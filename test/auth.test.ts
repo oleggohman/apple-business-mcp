@@ -1,6 +1,6 @@
 import { generateKeyPairSync } from 'node:crypto';
 import { decodeJwt, decodeProtectedHeader, importSPKI, jwtVerify } from 'jose';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ABMTokenProvider, ASSERTION_AUDIENCE, TOKEN_URL } from '../src/auth.js';
 import { ABMConfigError } from '../src/config.js';
 import { ABMAPIError } from '../src/errors.js';
@@ -153,5 +153,77 @@ describe('access token', () => {
   it('rejects a 200 response without access_token', async () => {
     const { fetchFn } = makeFetch(() => ({ body: { nope: true } }));
     await expect(provider({ fetchFn }).getToken()).rejects.toBeInstanceOf(ABMAPIError);
+  });
+
+  it.each([
+    ['missing', { access_token: 'tok' }],
+    ['a string', { access_token: 'tok', expires_in: '7200' }],
+  ])('falls back to a 1 h lifetime when expires_in is %s', async (_label, body) => {
+    let now = 1_700_000_000_000;
+    const { calls, fetchFn } = makeFetch(() => ({ body }));
+    const p = provider({ fetchFn, now: () => now });
+    await p.getToken();
+    now += 3500_000;
+    await p.getToken();
+    expect(calls).toHaveLength(1);
+    now += 50_000; // 3550 s elapsed: inside the 60 s margin of the default 3600 s
+    await p.getToken();
+    expect(calls).toHaveLength(2);
+  });
+
+  it('rejects every concurrent caller when the shared request fails, then recovers', async () => {
+    const { calls, fetchFn } = makeFetch((n) =>
+      n === 1
+        ? { status: 500, body: 'upstream down' }
+        : { body: { access_token: 'ok', expires_in: 3600 } },
+    );
+    const p = provider({ fetchFn });
+    const results = await Promise.allSettled([p.getToken(), p.getToken(), p.getToken()]);
+    expect(results.map((r) => r.status)).toEqual(['rejected', 'rejected', 'rejected']);
+    for (const r of results) {
+      expect((r as PromiseRejectedResult).reason).toBeInstanceOf(ABMAPIError);
+    }
+    expect(calls).toHaveLength(1);
+    expect(await p.getToken()).toBe('ok');
+    expect(calls).toHaveLength(2);
+  });
+});
+
+describe('token request timeout', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('aborts a stalled token request after 30 s and does not block later callers', async () => {
+    let n = 0;
+    const fetchFn = ((_url: string | URL | Request, init?: RequestInit) => {
+      n++;
+      if (n > 1) {
+        return Promise.resolve(
+          new Response(JSON.stringify({ access_token: 'late', expires_in: 3600 })),
+        );
+      }
+      return new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+      });
+    }) as typeof fetch;
+    const p = provider({ fetchFn, now: () => 1_700_000_000_000 });
+    await p.getAssertion(); // sign with real timers; the token request reuses the cached assertion
+    vi.useFakeTimers();
+    const first = p.getToken().catch((e: unknown) => e);
+    const second = p.getToken().catch((e: unknown) => e);
+    await vi.advanceTimersByTimeAsync(29_999);
+    let settled = false;
+    void first.then(() => (settled = true));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(2);
+    for (const err of [await first, await second]) {
+      expect(err).toBeInstanceOf(ABMAPIError);
+      expect((err as ABMAPIError).statusCode).toBe(0);
+      expect((err as ABMAPIError).message).toMatch(/Token request timed out/);
+    }
+    expect(await p.getToken()).toBe('late');
+    expect(n).toBe(2);
   });
 });

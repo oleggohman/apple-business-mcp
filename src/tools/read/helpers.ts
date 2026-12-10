@@ -1,10 +1,15 @@
 import { z } from 'zod';
+import { ToolValidationError } from '../../errors.js';
 import type { ToolDef } from '../types.js';
 
 export const BOTH = ['business.api', 'school.api'];
 export const BUSINESS = ['business.api'];
 
-export const enc = encodeURIComponent;
+/** Encodes an id as one URL path segment; '.' and '..' would be collapsed by URL parsing. */
+export function enc(id: string): string {
+  if (id === '.' || id === '..') throw new ToolValidationError(`Invalid id '${id}'`);
+  return encodeURIComponent(id);
+}
 
 export const limitSchema = (def: number, what: string) =>
   z

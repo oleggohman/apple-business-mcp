@@ -29,23 +29,32 @@ interface Args {
   mdm_migration_deadline?: string;
 }
 
-function schemaFor(types: readonly [string, ...string[]]) {
-  return z.object({
+type Types = readonly [string, ...string[]];
+
+/** The destructive members of the scope's types, as "A, B". */
+const destructiveList = (types: Types) => types.filter((t) => DESTRUCTIVE_TYPES.has(t)).join(', ');
+
+function schemaFor(types: Types) {
+  const fields = {
     activity_type: z
       .enum(types)
-      .describe(
-        'ASSIGN_DEVICES, UNASSIGN_DEVICES, ASSIGN_DEVICES_WITH_MDM_MIGRATION_DEADLINE, UPDATE_MDM_MIGRATION_DEADLINE, CANCEL_MDM_MIGRATION or RELEASE_DEVICES (the last three and UNASSIGN are destructive).',
-      ),
+      .describe(`One of ${types.join(', ')}. Destructive: ${destructiveList(types)}.`),
     serial_numbers: z.array(z.string().min(1)).min(1).describe('Device serial numbers.'),
     mdm_server_id: z
       .string()
       .min(1)
       .optional()
       .describe('Target MDM server id (from list_mdm_servers). Required for ASSIGN_* types.'),
+  };
+  if (!types.some(NEEDS_DEADLINE)) return z.object(fields);
+  return z.object({
+    ...fields,
     mdm_migration_deadline: z
       .string()
       .optional()
-      .describe('ISO 8601 deadline, at most 90 days ahead. Required for *_DEADLINE types.'),
+      .describe(
+        'ISO 8601 date-time with a time zone (Z or +hh:mm), in the future and at most 90 days ahead. Required for *_DEADLINE types.',
+      ),
   });
 }
 
@@ -55,7 +64,14 @@ function validateDeadline(value: string | undefined): string {
   const ms = Date.parse(value);
   if (!/^\d{4}-\d{2}-\d{2}T/.test(value) || Number.isNaN(ms))
     throw new ToolValidationError('mdm_migration_deadline must be an ISO 8601 date-time');
-  if (ms > Date.now() + MAX_DEADLINE_DAYS * 86_400_000)
+  // Without an offset Date.parse would silently use the server's local time zone.
+  if (!/(Z|[+-]\d{2}:\d{2})$/i.test(value))
+    throw new ToolValidationError(
+      'mdm_migration_deadline must include a time zone (Z or an offset like +02:00)',
+    );
+  const now = Date.now();
+  if (ms <= now) throw new ToolValidationError('mdm_migration_deadline must be in the future');
+  if (ms > now + MAX_DEADLINE_DAYS * 86_400_000)
     throw new ToolValidationError(
       `mdm_migration_deadline must be at most ${MAX_DEADLINE_DAYS} days in the future`,
     );
@@ -85,11 +101,10 @@ function buildRequest(args: Args): RequestSpec {
   };
 }
 
-function makeTool(scopes: string[], types: readonly [string, ...string[]]): ToolDef<Args> {
+function makeTool(scopes: string[], types: Types, summary: string): ToolDef<Args> {
   return {
     name: 'create_device_activity',
-    description:
-      'Assign, unassign or release devices, or manage MDM migration deadlines, via an org device activity. UNASSIGN_DEVICES, RELEASE_DEVICES and CANCEL_MDM_MIGRATION are destructive and need ABM_ALLOW_DESTRUCTIVE plus confirm: true.',
+    description: `${summary} via an org device activity. Destructive types (need ABM_ALLOW_DESTRUCTIVE plus confirm: true): ${destructiveList(types)}.`,
     kind: 'write',
     scopes,
     inputSchema: schemaFor(types) as unknown as z.ZodType<Args>,
@@ -102,6 +117,10 @@ function makeTool(scopes: string[], types: readonly [string, ...string[]]): Tool
 
 // Same tool name, one definition per scope (only one is ever registered).
 export const deviceActivityWriteTools: ToolDef[] = [
-  makeTool(['business.api'], ALL_TYPES),
-  makeTool(['school.api'], SCHOOL_TYPES),
+  makeTool(
+    ['business.api'],
+    ALL_TYPES,
+    'Assign, unassign or release devices, or manage MDM migration deadlines,',
+  ),
+  makeTool(['school.api'], SCHOOL_TYPES, 'Assign or unassign devices'),
 ] as ToolDef[];

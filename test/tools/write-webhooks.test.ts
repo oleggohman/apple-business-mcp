@@ -162,6 +162,10 @@ describe('webhook write tools', () => {
     it('is not registered without the destructive flag', async () => {
       const r = await run('delete_webhook', { webhook_id: 'w1', confirm: true });
       expect(r.result.isError).toBe(true);
+      expect(r.result.json).toEqual({
+        error: 'validation_error',
+        message: 'Unknown or disabled tool: delete_webhook',
+      });
       expect(r.calls).toHaveLength(0);
     });
   });
@@ -203,5 +207,18 @@ describe('webhook write tools', () => {
       const r = await run('redeliver_webhook_delivery', {});
       expect(r.result.json.error).toBe('validation_error');
     });
+  });
+});
+
+describe('webhook write tools: unknown arguments', () => {
+  it('rejects a misspelt key and sends nothing', async () => {
+    const r = await run('update_webhook', {
+      webhook_id: 'w1',
+      enabled: false,
+      event_type: [EVENT],
+    });
+    expect(r.result.json.error).toBe('validation_error');
+    expect(r.result.json.message).toContain('event_type');
+    expect(r.calls).toHaveLength(0);
   });
 });

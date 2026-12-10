@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ALL_TOOLS } from '../../src/tools/index.js';
 import { deviceActivityWriteTools } from '../../src/tools/write/deviceActivities.js';
 import { fakeApi } from '../helpers/fakeFetch.js';
@@ -206,5 +206,111 @@ describe('create_device_activity', () => {
     );
     expect(activityEnum(t2)).toHaveLength(6);
     await biz.close();
+  });
+});
+
+describe('create_device_activity: unknown arguments', () => {
+  it('rejects a misspelt mdm_server key and sends nothing', async () => {
+    const r = await run(
+      { activity_type: 'UNASSIGN_DEVICES', serial_numbers: ['C'], mdm_server: 'S1', confirm: true },
+      { allowWrites: true, allowDestructive: true },
+    );
+    expect(r.result.json.error).toBe('validation_error');
+    expect(r.result.json.message).toContain('mdm_server');
+    expect(r.calls).toHaveLength(0);
+  });
+});
+
+describe('create_device_activity: deadline boundaries (fixed clock)', () => {
+  const NOW = Date.parse('2026-06-01T12:00:00Z');
+  const DAY = 86_400_000;
+  const base = { activity_type: 'UPDATE_MDM_MIGRATION_DEADLINE', serial_numbers: ['C02A'] };
+  const at = (ms: number) => new Date(ms).toISOString();
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const withDeadline = async (deadline: string) => {
+    // Only Date is faked so the in-memory MCP round trip keeps real timers.
+    vi.useFakeTimers({ toFake: ['Date'], now: NOW });
+    return run({ ...base, mdm_migration_deadline: deadline });
+  };
+
+  it('accepts exactly 90 days ahead and rejects one millisecond more', async () => {
+    const edge = await withDeadline(at(NOW + 90 * DAY));
+    expect(edge.result.isError).toBe(false);
+    expect(edge.calls).toHaveLength(1);
+    const over = await withDeadline(at(NOW + 90 * DAY + 1));
+    expect(over.result.json.error).toBe('validation_error');
+    expect(over.result.json.message).toMatch(/90 days/);
+    expect(over.calls).toHaveLength(0);
+  });
+
+  it.each([at(NOW - DAY), at(NOW)])('rejects the non-future deadline %s', async (deadline) => {
+    const r = await withDeadline(deadline);
+    expect(r.result.json.error).toBe('validation_error');
+    expect(r.result.json.message).toMatch(/in the future/);
+    expect(r.calls).toHaveLength(0);
+  });
+
+  it('accepts a numeric UTC offset and passes the value through unchanged', async () => {
+    const r = await withDeadline('2026-06-11T10:00:00+02:00');
+    expect(r.result.isError).toBe(false);
+    expect(r.calls[0]?.body).toMatchObject({
+      data: {
+        attributes: {
+          activityTypeMetadata: { mdmMigrationDeadlineDateTime: '2026-06-11T10:00:00+02:00' },
+        },
+      },
+    });
+  });
+
+  it.each([
+    ['2026-06-11T10:00:00', /time zone/],
+    ['2026-06-11', /ISO 8601 date-time/],
+  ])('rejects %s (no time zone)', async (deadline, reason) => {
+    const r = await withDeadline(deadline);
+    expect(r.result.json.error).toBe('validation_error');
+    expect(r.result.json.message).toMatch(reason);
+    expect(r.calls).toHaveLength(0);
+  });
+});
+
+describe('create_device_activity: school scope', () => {
+  const school = { scope: 'school.api', host: 'https://api-school.apple.com', allowWrites: true };
+  const args = { activity_type: 'UNASSIGN_DEVICES', serial_numbers: ['C02A'] };
+
+  async function runSchool(a: Record<string, unknown>, opts: Partial<RuntimeOptions> = {}) {
+    const api = fakeApi(() => ({ data: { id: 'act1' } }));
+    const mcp = await connect(ALL_TOOLS, runtimeOptions({ ...school, ...opts }), () => api.client);
+    const tool = (await mcp.client.listTools()).tools.find(
+      (t) => t.name === 'create_device_activity',
+    );
+    const result = await mcp.call('create_device_activity', a);
+    await mcp.close();
+    return { result, calls: api.calls, tool };
+  }
+
+  it('UNASSIGN_DEVICES is destructive_disabled without the flag, even with confirm', async () => {
+    const r = await runSchool({ ...args, confirm: true });
+    expect(r.result.json.error).toBe('destructive_disabled');
+    expect(r.calls).toHaveLength(0);
+  });
+
+  it('UNASSIGN_DEVICES needs confirm when destructive is on, then executes', async () => {
+    const r = await runSchool(args, { allowDestructive: true });
+    expect(r.result.json.error).toBe('confirmation_required');
+    expect(r.calls).toHaveLength(0);
+    const ok = await runSchool({ ...args, confirm: true }, { allowDestructive: true });
+    expect(ok.result.isError).toBe(false);
+    expect(ok.calls).toHaveLength(1);
+  });
+
+  it('describes only the school activity types', async () => {
+    const { tool } = await runSchool({ ...args, dry_run: true });
+    const text = JSON.stringify(tool);
+    expect(text).toContain('UNASSIGN_DEVICES');
+    expect(text).not.toMatch(/RELEASE_DEVICES|MIGRATION/);
   });
 });

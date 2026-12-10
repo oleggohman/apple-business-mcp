@@ -1,13 +1,25 @@
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
-import { ABMConfigError, loadCredentials, loadRuntimeOptions, readEnvFile } from '../src/config.js';
+import { afterAll, describe, expect, it } from 'vitest';
+import {
+  ABMConfigError,
+  loadCredentials,
+  loadRuntimeOptions,
+  readEnvFile,
+  requireHost,
+} from '../src/config.js';
 
 const PEM = '-----BEGIN PRIVATE KEY-----\nabc\n-----END PRIVATE KEY-----\n';
 
+const tempDirs: string[] = [];
+afterAll(() => {
+  for (const dir of tempDirs) rmSync(dir, { recursive: true, force: true });
+});
+
 function tmpFile(name: string, content: string): string {
   const dir = mkdtempSync(join(tmpdir(), 'abm-config-'));
+  tempDirs.push(dir);
   const file = join(dir, name);
   writeFileSync(file, content);
   return file;
@@ -150,8 +162,29 @@ describe('loadRuntimeOptions', () => {
     );
   });
 
-  it('throws ABMConfigError for an unreadable ABM_ENV_FILE', () => {
-    expect(() => loadRuntimeOptions({ ABM_ENV_FILE: '/nonexistent/abm/.env' })).toThrow(
+  it('never throws for an unreadable ABM_ENV_FILE; records envFileError instead', () => {
+    const o = loadRuntimeOptions({
+      ABM_ENV_FILE: '/nonexistent/abm/.env',
+      ABM_SCOPE: 'school.api',
+      ABM_ALLOW_WRITES: 'true',
+    });
+    expect(o.envFileError).toContain('/nonexistent/abm/.env');
+    expect(o).toMatchObject({
+      scope: 'school.api',
+      host: 'https://api-school.apple.com',
+      allowWrites: true,
+    });
+    expect(() => requireHost(o)).toThrow(ABMConfigError);
+    expect(() => requireHost(o)).toThrow(/\/nonexistent\/abm\/\.env/);
+  });
+
+  it('requireHost returns the host or throws the hostError', () => {
+    expect(requireHost(loadRuntimeOptions({}))).toBe('https://api-business.apple.com');
+    expect(() => requireHost(loadRuntimeOptions({ ABM_SCOPE: 'weird.api' }))).toThrow(/weird\.api/);
+  });
+
+  it('loadCredentials still reports an unreadable ABM_ENV_FILE', () => {
+    expect(() => loadCredentials({ ABM_ENV_FILE: '/nonexistent/abm/.env' })).toThrow(
       ABMConfigError,
     );
   });
@@ -181,5 +214,23 @@ describe('readEnvFile', () => {
       E: 'val',
       F: '',
     });
+  });
+
+  it('unescapes \\n in double-quoted values only (inline PEM)', () => {
+    const file = tmpFile(
+      '.env',
+      [
+        'ABM_PRIVATE_KEY_PEM="-----BEGIN PRIVATE KEY-----\\nabc\\n-----END PRIVATE KEY-----\\n"',
+        "SINGLE='a\\nb'",
+        'BARE=a\\nb',
+      ].join('\n'),
+    );
+    const parsed = readEnvFile(file);
+    expect(parsed.ABM_PRIVATE_KEY_PEM).toBe(PEM);
+    expect(parsed.SINGLE).toBe('a\\nb');
+    expect(parsed.BARE).toBe('a\\nb');
+    expect(
+      loadCredentials({ ABM_ENV_FILE: file, ABM_CLIENT_ID: 'c', ABM_KEY_ID: 'k' }).privateKeyPem,
+    ).toBe(PEM);
   });
 });

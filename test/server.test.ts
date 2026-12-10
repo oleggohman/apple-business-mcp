@@ -1,7 +1,7 @@
 import { generateKeyPairSync } from 'node:crypto';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import type { Env } from '../src/config.js';
 import { createServer } from '../src/server.js';
@@ -55,8 +55,17 @@ async function connectServer(
     };
     return { isError: res.isError === true, json: JSON.parse(res.content[0]?.text ?? 'null') };
   };
+  open.push(async () => {
+    await client.close();
+    await server.close();
+  });
   return { client, names, call };
 }
+
+const open: (() => Promise<void>)[] = [];
+afterEach(async () => {
+  await Promise.all(open.splice(0).map((close) => close()));
+});
 
 describe('createServer', () => {
   it('exposes instructions describing read/write modes and safety', async () => {
@@ -125,5 +134,32 @@ describe('createServer', () => {
     expect(first.json.error).toBe('configuration_error');
     expect((await s.call('get_thing')).isError).toBe(false);
     expect(reads).toBe(2);
+  });
+
+  it('unknown scope without a host: a call reports configuration_error naming the scope', async () => {
+    const weird: ToolDef = { ...readTool, scopes: ['weird.api'] };
+    const s = await connectServer({ ...CREDS, ABM_SCOPE: 'weird.api' }, undefined, {
+      defs: [weird],
+    });
+    expect(await s.names()).toEqual(['get_thing']);
+    const res = await s.call('get_thing');
+    expect(res.isError).toBe(true);
+    expect(res.json.error).toBe('configuration_error');
+    expect(res.json.message).toContain('weird.api');
+  });
+
+  it('starts with an unreadable ABM_ENV_FILE and reports it as configuration_error on call', async () => {
+    let fetched = 0;
+    const fetchFn = (async () => {
+      fetched++;
+      return new Response('{}');
+    }) as typeof fetch;
+    const s = await connectServer({ ...CREDS, ABM_ENV_FILE: '/nonexistent/abm/.env' }, fetchFn);
+    expect(await s.names()).toEqual(['get_thing']);
+    const res = await s.call('get_thing');
+    expect(res.isError).toBe(true);
+    expect(res.json.error).toBe('configuration_error');
+    expect(res.json.message).toContain('/nonexistent/abm/.env');
+    expect(fetched).toBe(0);
   });
 });

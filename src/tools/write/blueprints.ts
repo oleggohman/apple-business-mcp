@@ -7,44 +7,38 @@ interface Relation {
   kind: string;
   /** create_blueprint argument holding initial ids. */
   createArg: string;
-  /** Apple relationship path segment and relationships key. */
+  /** Apple relationship path segment and key; also the JSON:API type of the linked ids. */
   rel: string;
-  /** JSON:API resource type of the linked ids. */
-  type: string;
   label: string;
 }
 
 const RELATIONS: Relation[] = [
-  { kind: 'apps', createArg: 'app_ids', rel: 'apps', type: 'apps', label: 'app' },
+  { kind: 'apps', createArg: 'app_ids', rel: 'apps', label: 'app' },
   {
     kind: 'configurations',
     createArg: 'configuration_ids',
     rel: 'configurations',
-    type: 'configurations',
     label: 'configuration',
   },
   {
     kind: 'devices',
     createArg: 'device_ids',
     rel: 'orgDevices',
-    type: 'orgDevices',
     label: 'device',
   },
   {
     kind: 'packages',
     createArg: 'package_ids',
     rel: 'packages',
-    type: 'packages',
     label: 'package',
   },
   {
     kind: 'user_groups',
     createArg: 'user_group_ids',
     rel: 'userGroups',
-    type: 'userGroups',
     label: 'user group',
   },
-  { kind: 'users', createArg: 'user_ids', rel: 'users', type: 'users', label: 'user' },
+  { kind: 'users', createArg: 'user_ids', rel: 'users', label: 'user' },
 ];
 
 const linkage = (type: string, ids: string[]) => ids.map((id) => ({ type, id }));
@@ -83,7 +77,7 @@ const createBlueprint: ToolDef<CreateArgs> = {
     const relationships: Record<string, unknown> = {};
     for (const r of RELATIONS) {
       const ids = args[r.createArg] as string[] | undefined;
-      if (ids?.length) relationships[r.rel] = { data: linkage(r.type, ids) };
+      if (ids?.length) relationships[r.rel] = { data: linkage(r.rel, ids) };
     }
     const data: Record<string, unknown> = { type: 'blueprints', attributes };
     if (Object.keys(relationships).length) data.relationships = relationships;
@@ -155,7 +149,7 @@ function linkTool(r: Relation, action: 'add' | 'remove'): ToolDef<LinkArgs> {
     buildRequest: (a) => ({
       method: adding ? 'POST' : 'DELETE',
       path: `/v1/blueprints/${enc(a.blueprint_id)}/relationships/${r.rel}`,
-      body: { data: linkage(r.type, a.ids) },
+      body: { data: linkage(r.rel, a.ids) },
     }),
   };
 }

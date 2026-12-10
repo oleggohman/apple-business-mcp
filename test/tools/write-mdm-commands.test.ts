@@ -208,3 +208,19 @@ describe('execute_mdm_command', () => {
     await mcp.close();
   });
 });
+
+describe('execute_mdm_command unknown arguments', () => {
+  it.each([
+    ['ERASE_DEVICE', { preserve_dataplan: true }, 'preserve_dataplan'],
+    ['ERASE_DEVICE', { preserveDataPlan: true }, 'preserveDataPlan'],
+    ['ROTATE_FILE_VAULT_KEY', { keyType: 'PERSONAL' }, 'keyType'],
+  ])('%s with misspelt %j is a validation_error, nothing sent', async (type, extra, key) => {
+    const r = await run(
+      { command_type: type, serial_numbers: ['C'], confirm: true, ...extra },
+      both,
+    );
+    expect(r.result.json.error).toBe('validation_error');
+    expect(r.result.json.message).toContain(key);
+    expect(r.calls).toHaveLength(0);
+  });
+});

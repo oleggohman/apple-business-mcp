@@ -193,3 +193,33 @@ describe('blueprint write tools', () => {
     });
   });
 });
+
+describe('blueprint write tools: unknown arguments', () => {
+  it.each([
+    ['create_blueprint', { name: 'BP', app_id: ['a1'] }, 'app_id'],
+    ['remove_blueprint_users', { blueprint_id: 'b1', ids: ['u1'], dryRun: true }, 'dryRun'],
+    ['remove_blueprint_users', { blueprint_id: 'b1', ids: ['u1'], dry_run: 'true' }, 'dry_run'],
+    ['update_blueprint', { blueprint_id: 'b1', name: 'n', desc: 'd' }, 'desc'],
+  ])('%s %j is a validation_error, nothing sent', async (name, args, key) => {
+    const r = await run(name, args);
+    expect(r.result.json.error).toBe('validation_error');
+    expect(r.result.json.message).toContain(key);
+    expect(r.calls).toHaveLength(0);
+  });
+
+  it('delete_blueprint {dry_run: "true", confirm: true} sends nothing', async () => {
+    const r = await run(
+      'delete_blueprint',
+      { blueprint_id: 'b1', dry_run: 'true', confirm: true },
+      { allowWrites: true, allowDestructive: true },
+    );
+    expect(r.result.json.error).toBe('validation_error');
+    expect(r.calls).toHaveLength(0);
+  });
+
+  it.each(['.', '..'])('rejects the path-traversal id %j', async (id) => {
+    const r = await run('update_blueprint', { blueprint_id: id, name: 'n' });
+    expect(r.result.json.error).toBe('validation_error');
+    expect(r.calls).toHaveLength(0);
+  });
+});

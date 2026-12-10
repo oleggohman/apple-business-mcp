@@ -7,12 +7,12 @@
 - Ship as an npm package runnable with `npx` over stdio.
 
 ## Context (from discovery)
-- Source (reference only, not copied into repo): `/private/tmp/claude-501/s/381506231785/scratchpad/abm-src` — `abm_client.py` (ES256 JWT client assertion -> OAuth client_credentials token -> JSON:API GET with `links.next` pagination), `server.py` (34 tools, `_handle` maps errors to `{error, message, status_code, details}`), `test_smoke.py` (offline JWT roundtrip, host resolution, tool registration).
+- Source (reference only, not copied into repo): `<local checkout of o-sokhan/abm-mcp>` — `abm_client.py` (ES256 JWT client assertion -> OAuth client_credentials token -> JSON:API GET with `links.next` pagination), `server.py` (34 tools, `_handle` maps errors to `{error, message, status_code, details}`), `test_smoke.py` (offline JWT roundtrip, host resolution, tool registration).
 - API reference snapshot: `docs/apple-api-reference.md` (all endpoints, params, write body schemas, enums, examples).
 - Auth gotcha (from source): token POST goes to `https://account.apple.com/auth/oauth2/token` but JWT `aud` must be `https://account.apple.com/auth/oauth2/v2/token`.
 - Apple School Manager API (`school.api`) supports only orgDevices/mdmServers/orgDeviceActivities/AppleCare/activation-lock endpoints.
 - Env vars kept compatible with Python version: `ABM_CLIENT_ID`, `ABM_KEY_ID`, `ABM_PRIVATE_KEY_PATH` | `ABM_PRIVATE_KEY_PEM`, `ABM_SCOPE`, `ABM_API_HOST`. New: `ABM_ALLOW_WRITES`, `ABM_ALLOW_DESTRUCTIVE`.
-- Live creds exist locally (outside repo, never committed): `~/.apple/apple_bussiness/.env` (`CLIENT_ID`) and `MCP.pem`. Key ID not present yet — needed only for live smoke test.
+- Live creds exist locally (outside repo, never committed): `<env file>` (`CLIENT_ID`) and `<private key .pem>`. Key ID not present yet — needed only for live smoke test.
 - Toolchain: Node v26 locally; target `engines.node >= 20`.
 - Behaviour change vs Python (intended, documented in CHANGELOG/README): error results carry `isError: true`.
 
@@ -232,7 +232,7 @@ Writes (kind):
 **Files:**
 - Create: `scripts/live-smoke.ts`, `test/live-smoke-args.test.ts`
 
-- [x] script run as `ABM_ENV_FILE=~/.apple/apple_bussiness/.env ABM_PRIVATE_KEY_PATH=~/.apple/apple_bussiness/MCP.pem ABM_KEY_ID=<id> npm run smoke:live`; accepts `CLIENT_ID` alias for `ABM_CLIENT_ID`; `ABM_KEY_ID` must be supplied separately; fetches token, calls list_mdm_servers, list_org_devices(limit 5), list_blueprints(limit 5), and builds one write request via the tool def's `buildRequest` (dry_run path, no registration needed); prints counts only (no device data/secrets)
+- [x] script run as `ABM_ENV_FILE=/path/to/.env ABM_PRIVATE_KEY_PATH=/path/to/private-key.pem ABM_KEY_ID=<id> npm run smoke:live`; accepts `CLIENT_ID` alias for `ABM_CLIENT_ID`; `ABM_KEY_ID` must be supplied separately; fetches token, calls list_mdm_servers, list_org_devices(limit 5), list_blueprints(limit 5), and builds one write request via the tool def's `buildRequest` (dry_run path, no registration needed); prints counts only (no device data/secrets)
 - [x] never registers writes as non-dry-run; refuses to run if ABM_ALLOW_DESTRUCTIVE is set
 - [x] unit-test the env alias mapping
 - [x] add `npm run smoke:live` (`tsx scripts/live-smoke.ts`, not part of `npm test`)
@@ -250,14 +250,14 @@ Writes (kind):
 - [x] README: install (npx), env vars, Claude Desktop / Claude Code config snippets, read + write tool tables, safety model, school vs business, attribution to original project
 - [x] CHANGELOG.md (2.0.0: TypeScript rewrite + write API; note `isError` behaviour change, no implicit `.env`), CLAUDE.md with project conventions
 - [x] run tests - must pass (`npm test && npm run lint && npm run build`)
-- [x] move this plan to `docs/plans/completed/` (skipped - harness moves the plan after all phases)
+- [ ] move this plan to `docs/plans/completed/` (deferred - harness moves the plan after all phases)
 
 ## Post-Completion
 *Items requiring manual intervention or external systems*
 
 **Manual verification**:
 - verify live: which ConfigurationType values Apple accepts on create; whether UNASSIGN/migration activities need mdmServer
-- live smoke (`npm run smoke:live`) against the real Apple Business account — needs the API key's Key ID (`ABM_KEY_ID`), not present in `~/.apple/apple_bussiness/.env`
+- live smoke (`npm run smoke:live`) against the real Apple Business account — needs the API key's Key ID (`ABM_KEY_ID`), not present in the local env file
 - live write tests (e.g. create+delete a test blueprint, ping a webhook) only with explicit user approval per action
 - destructive commands (erase/release/lock) never tested live without explicit approval on a dedicated test device
 

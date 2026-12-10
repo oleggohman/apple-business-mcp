@@ -14,7 +14,6 @@ export interface ClientOptions {
   host: string;
   tokens: TokenSource;
   fetch?: typeof fetch;
-  timeoutMs?: number;
 }
 
 export interface RequestOptions {
@@ -22,7 +21,7 @@ export interface RequestOptions {
   body?: unknown;
 }
 
-const DEFAULT_TIMEOUT_MS = 30_000;
+const TIMEOUT_MS = 30_000;
 interface RawResponse {
   status: number;
   text: string;
@@ -35,13 +34,11 @@ export class ABMClient {
   private readonly host: string;
   private readonly tokens: TokenSource;
   private readonly fetchFn: typeof fetch;
-  private readonly timeoutMs: number;
 
   constructor(opts: ClientOptions) {
     this.host = opts.host.replace(/\/+$/, '');
     this.tokens = opts.tokens;
     this.fetchFn = opts.fetch ?? fetch;
-    this.timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   }
 
   /** Sends one request; 204 yields {}. Retries once on 401 with a fresh token. */
@@ -64,7 +61,16 @@ export class ABMClient {
     const items: unknown[] = [];
     let nextPath: string | undefined = path;
     let nextQuery: Record<string, QueryValue> | undefined = query;
+    const seen = new Set<string>();
     while (nextPath) {
+      // A repeated page URL would loop forever (limit 0) or return duplicates.
+      const url = this.buildUrl(nextPath, nextQuery);
+      if (seen.has(url)) {
+        throw new ABMAPIError(200, `GET ${path} pagination failed: links.next repeats a page`, {
+          next: nextPath,
+        });
+      }
+      seen.add(url);
       const page = (await this.request('GET', nextPath, { query: nextQuery })) as {
         data?: unknown;
         links?: { next?: unknown };
@@ -78,10 +84,14 @@ export class ABMClient {
     return items;
   }
 
-  // Always rebuilt on the configured host so the token never leaves it.
+  // Always rebuilt on the configured host so the token never leaves it. A path
+  // prefix of the host (ABM_API_HOST=https://proxy/abm) is cut so it is not doubled.
   private relativize(link: string): string {
     const u = new URL(link, this.host);
-    return u.pathname + u.search;
+    const prefix = new URL(this.host).pathname.replace(/\/+$/, '');
+    const pathname =
+      prefix && u.pathname.startsWith(prefix + '/') ? u.pathname.slice(prefix.length) : u.pathname;
+    return pathname + u.search;
   }
 
   private buildUrl(path: string, query?: Record<string, QueryValue>): string {
@@ -110,7 +120,7 @@ export class ABMClient {
     const timer = setTimeout(() => {
       timedOut = true;
       controller.abort();
-    }, this.timeoutMs);
+    }, TIMEOUT_MS);
     init.signal = controller.signal;
     try {
       const res = await this.fetchFn(url, init);
@@ -119,7 +129,7 @@ export class ABMClient {
       return { status: res.status, text };
     } catch (e) {
       if (timedOut) {
-        throw new ABMAPIError(0, `${method} ${path} timed out after ${this.timeoutMs} ms`);
+        throw new ABMAPIError(0, `${method} ${path} timed out after ${TIMEOUT_MS} ms`);
       }
       throw e;
     } finally {

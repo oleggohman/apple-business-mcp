@@ -7,7 +7,7 @@ import { ABMAPIError, ToolValidationError } from '../errors.js';
 import { redact } from '../redact.js';
 import type { ToolDef } from './types.js';
 
-export type ClientFactory = () => ABMClient | Promise<ABMClient>;
+export type ClientFactory = () => ABMClient;
 
 interface ErrorBody {
   error:
@@ -74,7 +74,36 @@ function publicSchema(def: ToolDef) {
       description: 'Must be true to run a destructive operation.',
     };
   }
-  return { ...schema, type: 'object' as const, properties };
+  return { ...schema, type: 'object' as const, properties, additionalProperties: false };
+}
+
+/** Argument names of the def's own schema; fails closed when it is not a z.object. */
+function schemaKeys(def: ToolDef): string[] {
+  const shape = (def.inputSchema as { shape?: unknown }).shape;
+  if (shape === null || typeof shape !== 'object') {
+    throw new Error(`Tool ${def.name}: inputSchema must be a z.object`);
+  }
+  return Object.keys(shape);
+}
+
+/**
+ * Checks what zod would silently accept: dry_run/confirm must be real booleans
+ * and no unknown argument may be dropped (a misspelt dry_run must not execute).
+ */
+function argumentProblems(def: ToolDef, raw: Record<string, unknown>): string[] {
+  const flags = [
+    ...(def.kind === 'read' ? [] : ['dry_run']),
+    ...(hasConfirm(def) ? ['confirm'] : []),
+  ];
+  const known = [...schemaKeys(def), ...flags];
+  const problems = flags
+    .filter((flag) => raw[flag] !== undefined && typeof raw[flag] !== 'boolean')
+    .map((flag) => `${flag}: must be a boolean`);
+  const unknown = Object.keys(raw).filter((key) => !known.includes(key));
+  if (unknown.length > 0) {
+    problems.push(`Unknown argument(s): ${unknown.join(', ')}. Allowed: ${known.join(', ')}`);
+  }
+  return problems;
 }
 
 function formatIssues(error: z.ZodError): string {
@@ -127,6 +156,8 @@ async function callTool(
   options: RuntimeOptions,
   clientFactory: ClientFactory,
 ): Promise<ToolResult> {
+  const problems = argumentProblems(def, raw);
+  if (problems.length > 0) return fail({ error: 'validation_error', message: problems.join('; ') });
   const { dry_run: dryRun, confirm, ...rest } = raw;
   const parsed = def.inputSchema.safeParse(rest);
   if (!parsed.success)
@@ -160,7 +191,7 @@ function spec(def: ToolDef, args: unknown) {
 }
 
 async function run(def: ToolDef, args: unknown, clientFactory: ClientFactory): Promise<unknown> {
-  const client = await clientFactory();
+  const client = clientFactory();
   if (def.handler) return def.handler(args, client);
   const { method, path, query, body } = spec(def, args);
   return client.request(method, path, { query, body });

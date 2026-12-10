@@ -141,6 +141,17 @@ describe('acceptance: tool registration matrix', () => {
     expect(names).toHaveLength(new Set(names).size);
   });
 
+  it('ALL_TOOLS has no duplicate (name, scope) pair', () => {
+    const pairs = ALL_TOOLS.flatMap((t) => t.scopes.map((s) => `${t.name}@${s}`));
+    expect(pairs).toHaveLength(new Set(pairs).size);
+  });
+
+  it('every tool has an object input schema (needed to reject unknown arguments)', () => {
+    for (const t of ALL_TOOLS) {
+      expect(typeof (t.inputSchema as { shape?: unknown }).shape, t.name).toBe('object');
+    }
+  });
+
   it('destructive flag alone does not enable writes', async () => {
     expect(await toolNames('business.api', false, true)).toEqual(sorted(PORTED_READS, NEW_READS));
   });

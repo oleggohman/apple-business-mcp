@@ -16,19 +16,21 @@ npx -y abm-mcp
 
 ## Configuration
 
-| Variable                | Required | Description                                                                        |
-| ----------------------- | -------- | ---------------------------------------------------------------------------------- |
-| `ABM_CLIENT_ID`         | yes      | API client id from Apple Business Manager                                          |
-| `ABM_KEY_ID`            | yes      | Key id of the API key                                                              |
-| `ABM_PRIVATE_KEY_PATH`  | one of   | Path to the EC private key (`~` is expanded)                                       |
-| `ABM_PRIVATE_KEY_PEM`   | one of   | The private key inline, as PEM                                                     |
-| `ABM_SCOPE`             | no       | `business.api` (default) or `school.api`                                           |
-| `ABM_API_HOST`          | no       | Override the API host (trailing slash trimmed)                                     |
-| `ABM_ENV_FILE`          | no       | Env file merged in for credential and scope variables only                         |
-| `ABM_ALLOW_WRITES`      | no       | `true`, `1` or `yes` registers the write tools                                     |
-| `ABM_ALLOW_DESTRUCTIVE` | no       | Also registers destructive operations (needs `ABM_ALLOW_WRITES`, see safety model) |
+| Variable                | Required | Description                                                                                                                                                    |
+| ----------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ABM_CLIENT_ID`         | yes      | API client id from Apple Business Manager                                                                                                                      |
+| `ABM_KEY_ID`            | yes      | Key id of the API key                                                                                                                                          |
+| `ABM_PRIVATE_KEY_PATH`  | one of   | Path to the EC private key (`~` is expanded)                                                                                                                   |
+| `ABM_PRIVATE_KEY_PEM`   | one of   | The private key inline, as PEM                                                                                                                                 |
+| `ABM_SCOPE`             | no       | `business.api` (default) or `school.api`; any other value registers no tools                                                                                   |
+| `ABM_API_HOST`          | no       | Override the API host (trailing slash trimmed). Defaults: `https://api-business.apple.com` for `business.api`, `https://api-school.apple.com` for `school.api` |
+| `ABM_ENV_FILE`          | no       | Env file merged in for credential and scope variables only                                                                                                     |
+| `ABM_ALLOW_WRITES`      | no       | `true`, `1` or `yes` registers the write tools                                                                                                                 |
+| `ABM_ALLOW_DESTRUCTIVE` | no       | Also registers destructive operations (needs `ABM_ALLOW_WRITES`, see safety model)                                                                             |
 
-There is no implicit `.env` loading from the working directory. `ABM_ALLOW_WRITES` and `ABM_ALLOW_DESTRUCTIVE` are read from the real process environment only, never from `ABM_ENV_FILE`. Credentials are loaded lazily on the first real API call, so the server starts and lists tools without them.
+There is no implicit `.env` loading from the working directory. `ABM_ALLOW_WRITES` and `ABM_ALLOW_DESTRUCTIVE` are read from the real process environment only, never from `ABM_ENV_FILE`. Credentials are loaded lazily on the first real API call, so the server starts and lists tools without them. An unreadable `ABM_ENV_FILE` does not stop the server either: every API call then returns `configuration_error` until the file is fixed and the server restarted.
+
+Env file values are single-line `KEY=VALUE` pairs. Inside double quotes `\n` becomes a newline, so an inline key can be written as `ABM_PRIVATE_KEY_PEM="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n"`.
 
 ### Claude Desktop
 
@@ -101,7 +103,9 @@ Note: `create_device_activity` and `execute_mdm_command` count as write tools ev
 
 - Writes are off by default. Without `ABM_ALLOW_WRITES` no write tool is listed at all.
 - Destructive operations need `ABM_ALLOW_DESTRUCTIVE=true` and `confirm: true` on each call.
-- Every write tool accepts `dry_run: true`. It returns `{dry_run, method, path, body}` without calling Apple and without needing credentials. Secrets, passwords and certificate or profile payloads are redacted (shown as `<redacted N bytes>`).
+- Every write tool accepts `dry_run: true`. It returns `{dry_run, method, path, body}` without calling Apple and without needing credentials. Secrets and passwords are shown as `<redacted>`, base64 certificate or profile payloads as `<redacted N bytes>`.
+- Arguments are strict: an unknown or misspelt argument, or a `dry_run` / `confirm` that is not a real boolean (for example `"true"`), is a `validation_error` and nothing is sent.
+- `profile_path` (configurations) and `certificate_path` (MDM servers) make the server read that file from its own host and upload it base64-encoded to Apple. The file is read during `dry_run` too (the preview shows only its size). Any regular file the server process can read is accepted, with a 5 MB limit and no file-type check, so a model that can call these tools can send local files to your Apple organisation. If that is a concern, leave writes off or pass the content yourself with `profile_base64` + `filename` / `certificate_base64` + `certificate_name`.
 - Secrets are never logged.
 
 Gating decision table:
@@ -121,6 +125,10 @@ Pure-destructive tools are the four `delete_*` tools. Mixed tools are `create_de
 ## Errors
 
 Failures are returned as tool results with `isError: true` and JSON text `{error, message, status_code?, details?}`. `error` is one of `configuration_error`, `api_error`, `validation_error`, `confirmation_required`, `destructive_disabled`. The `isError` flag is a behaviour change from the Python version.
+
+- Calling a tool that is not registered (unknown name, or disabled by the flags or scope) returns `validation_error` with the message `Unknown or disabled tool: <name>`.
+- A request or token request that times out (30 s) returns `api_error` with `status_code: 0`.
+- A network failure without an HTTP response returns `api_error` without `status_code`.
 
 ## School vs business
 
@@ -145,7 +153,7 @@ npx prettier --check .
 ABM_ENV_FILE=/path/to/.env ABM_PRIVATE_KEY_PATH=/path/to/private-key.pem ABM_KEY_ID=<key id> npm run smoke:live
 ```
 
-The env file may use `CLIENT_ID` as an alias for `ABM_CLIENT_ID`. The script refuses to run if `ABM_ALLOW_DESTRUCTIVE` is set.
+`CLIENT_ID` is accepted as an alias for `ABM_CLIENT_ID`, from the environment or from the env file. The script refuses to run when `ABM_ALLOW_DESTRUCTIVE` has any non-empty value, even `false`; unset it first.
 
 ## Attribution and license
 

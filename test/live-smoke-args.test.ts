@@ -8,7 +8,7 @@ const pem = generateKeyPairSync('ec', { namedCurve: 'P-256' })
 
 const baseEnv = { ABM_CLIENT_ID: 'cid', ABM_KEY_ID: 'kid', ABM_PRIVATE_KEY_PEM: pem };
 
-function fakeApple() {
+function fakeApple(items = 2) {
   const calls: { method: string; url: string }[] = [];
   const fetchFn = (async (url: string | URL | Request, init?: RequestInit) => {
     const u = String(url);
@@ -18,10 +18,8 @@ function fakeApple() {
         status: 200,
       });
     }
-    return new Response(
-      JSON.stringify({ data: [{ id: 'SERIAL-SECRET-1' }, { id: 'SERIAL-SECRET-2' }] }),
-      { status: 200 },
-    );
+    const data = Array.from({ length: items }, (_, i) => ({ id: `SERIAL-SECRET-${i + 1}` }));
+    return new Response(JSON.stringify({ data }), { status: 200 });
   }) as typeof fetch;
   return { fetchFn, calls };
 }
@@ -80,5 +78,32 @@ describe('runSmoke', () => {
     const apiCalls = api.calls.filter((c) => !c.url.includes('/oauth2/token'));
     expect(apiCalls.length).toBeGreaterThan(0);
     expect(apiCalls.every((c) => c.method === 'GET')).toBe(true);
+  });
+
+  it('caps the device and blueprint lists at 5 items', async () => {
+    const api = fakeApple(7);
+    const out = await runSmoke(baseEnv, { fetch: api.fetchFn });
+    expect(out.mdm_servers).toBe(7);
+    expect(out.org_devices).toBe(5);
+    expect(out.blueprints).toBe(5);
+  });
+
+  it('takes the client id alias and key path from ABM_ENV_FILE via the injected reader', async () => {
+    const api = fakeApple();
+    const reads: string[] = [];
+    const read = (path: string) => {
+      reads.push(path);
+      if (path === '/x/.env') return 'CLIENT_ID=cid\nABM_PRIVATE_KEY_PATH=/x/key.pem\n';
+      if (path === '/x/key.pem') return pem;
+      throw new Error(`unexpected read: ${path}`);
+    };
+    const out = await runSmoke(
+      { ABM_ENV_FILE: '/x/.env', ABM_KEY_ID: 'kid' },
+      { fetch: api.fetchFn, read },
+    );
+    expect(out.mdm_servers).toBe(2);
+    expect(reads).toContain('/x/key.pem');
+    const token = api.calls.find((c) => c.url.includes('/oauth2/token'));
+    expect(token?.method).toBe('POST');
   });
 });

@@ -1,16 +1,14 @@
 import { pathToFileURL } from 'node:url';
-import { readFileSync } from 'node:fs';
-import { ABMTokenProvider } from '../src/auth.js';
-import { ABMClient } from '../src/client.js';
+import type { ABMClient } from '../src/client.js';
 import {
+  defaultReader,
   expandHome,
-  loadCredentials,
   loadRuntimeOptions,
   readEnvFile,
-  ABMConfigError,
   type Env,
   type FileReader,
 } from '../src/config.js';
+import { createClient } from '../src/server.js';
 import { ALL_TOOLS } from '../src/tools/index.js';
 import type { ToolDef } from '../src/tools/types.js';
 
@@ -33,8 +31,6 @@ export interface SmokeResult {
   blueprints: number;
   write_dry_run: { method: string; path: string };
 }
-
-const defaultReader: FileReader = (path) => readFileSync(path, 'utf8');
 
 /**
  * Map the local .env alias CLIENT_ID to ABM_CLIENT_ID (process env first, then
@@ -86,15 +82,7 @@ export async function runSmoke(env: Env, opts: SmokeOptions = {}): Promise<Smoke
   }
   const read = opts.read ?? defaultReader;
   const mapped = mapSmokeEnv(env, read);
-  const runtime = loadRuntimeOptions(mapped, read);
-  if (!runtime.host) throw new ABMConfigError(runtime.hostError ?? 'Cannot resolve API host');
-  const credentials = loadCredentials(mapped, read);
-  const tokens = new ABMTokenProvider({
-    credentials,
-    scope: runtime.scope,
-    fetch: opts.fetch,
-  });
-  const client = new ABMClient({ host: runtime.host, tokens, fetch: opts.fetch });
+  const client = createClient(mapped, loadRuntimeOptions(mapped, read), opts.fetch, read);
 
   const mdm_servers = await countOf('list_mdm_servers', {}, client);
   const org_devices = await countOf('list_org_devices', { limit: 5 }, client);

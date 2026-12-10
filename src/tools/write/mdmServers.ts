@@ -1,10 +1,8 @@
-import { readFileSync } from 'node:fs';
-import { basename } from 'node:path';
 import { z } from 'zod';
-import { expandHome } from '../../config.js';
 import { ToolValidationError } from '../../errors.js';
 import type { RequestSpec, ToolDef } from '../types.js';
 import { BUSINESS, enc } from '../read/helpers.js';
+import { resolveFileInput } from './fileInput.js';
 
 // Copied verbatim from docs/apple-api-reference.md (MdmServerProductFamily).
 const PRODUCT_FAMILIES = ['APPLE_TV', 'IPAD', 'IPHONE', 'IPOD', 'MAC', 'VISION', 'WATCH'] as const;
@@ -19,7 +17,9 @@ const certificateFields = {
     .string()
     .min(1)
     .optional()
-    .describe('Path to the MDM server public key certificate file; read and base64-encoded.'),
+    .describe(
+      'Path to the MDM server public key certificate file on the server host, max 5 MB; read and base64-encoded.',
+    ),
   certificate_base64: z
     .string()
     .min(1)
@@ -42,36 +42,12 @@ interface CertificateArgs {
 
 /** Resolves the certificate inputs to Apple's MdmServerCertificate, or undefined when none given. */
 function serverCertificate(args: CertificateArgs): { name: string; data: string } | undefined {
-  const { certificate_path: filePath, certificate_base64: inline } = args;
-  if (filePath !== undefined && inline !== undefined) {
-    throw new ToolValidationError(
-      'Provide either certificate_path or certificate_base64, not both',
-    );
-  }
-  if (filePath !== undefined) {
-    const resolved = expandHome(filePath);
-    let content: Buffer;
-    try {
-      content = readFileSync(resolved);
-    } catch (e) {
-      const reason = e instanceof Error ? e.message : String(e);
-      throw new ToolValidationError(`Cannot read certificate_path ${resolved}: ${reason}`);
-    }
-    return {
-      name: args.certificate_name ?? basename(resolved),
-      data: content.toString('base64'),
-    };
-  }
-  if (inline !== undefined) {
-    if (!args.certificate_name) {
-      throw new ToolValidationError('certificate_name is required with certificate_base64');
-    }
-    return { name: args.certificate_name, data: inline };
-  }
-  if (args.certificate_name !== undefined) {
-    throw new ToolValidationError('certificate_name needs certificate_path or certificate_base64');
-  }
-  return undefined;
+  const file = resolveFileInput(args, {
+    pathKey: 'certificate_path',
+    b64Key: 'certificate_base64',
+    nameKey: 'certificate_name',
+  });
+  return file && { name: file.name, data: file.base64 };
 }
 
 interface CreateArgs extends CertificateArgs {

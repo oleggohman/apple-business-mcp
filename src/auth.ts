@@ -12,6 +12,7 @@ const ASSERTION_LIFETIME_S = 3600;
 const ASSERTION_REFRESH_EARLY_MS = 5 * 60_000;
 const TOKEN_REFRESH_EARLY_MS = 60_000;
 const DEFAULT_TOKEN_TTL_S = 3600;
+const TOKEN_TIMEOUT_MS = 30_000;
 
 export interface TokenProviderOptions {
   credentials: Credentials;
@@ -97,12 +98,32 @@ export class ABMTokenProvider {
       client_assertion: assertion,
       scope: this.scope,
     });
-    const res = await this.fetchFn(TOKEN_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: body.toString(),
-    });
-    const text = await res.text();
+    // AbortController + setTimeout (not AbortSignal.timeout) so fake timers work.
+    // Without it a stalled token endpoint would hang every caller sharing inflight.
+    const controller = new AbortController();
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, TOKEN_TIMEOUT_MS);
+    let res: Response;
+    let text: string;
+    try {
+      res = await this.fetchFn(TOKEN_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: body.toString(),
+        signal: controller.signal,
+      });
+      text = await res.text();
+    } catch (e) {
+      if (timedOut) {
+        throw new ABMAPIError(0, `Token request timed out after ${TOKEN_TIMEOUT_MS} ms`);
+      }
+      throw e;
+    } finally {
+      clearTimeout(timer);
+    }
     let parsed: unknown;
     try {
       parsed = JSON.parse(text);

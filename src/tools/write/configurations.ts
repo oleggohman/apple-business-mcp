@@ -1,10 +1,8 @@
-import { readFileSync } from 'node:fs';
-import { basename } from 'node:path';
 import { z } from 'zod';
-import { expandHome } from '../../config.js';
 import { ToolValidationError } from '../../errors.js';
 import type { RequestSpec, ToolDef } from '../types.js';
 import { BUSINESS, enc } from '../read/helpers.js';
+import { resolveFileInput } from './fileInput.js';
 
 // Copied verbatim from docs/apple-api-reference.md (ConfigurationType).
 const CONFIGURATION_TYPES = [
@@ -49,7 +47,7 @@ const profileFields = {
     .min(1)
     .optional()
     .describe(
-      'Path to a configuration profile (.mobileconfig / plist) file; read and base64-encoded.',
+      'Path to a configuration profile (.mobileconfig / plist) file on the server host, max 5 MB; read and base64-encoded.',
     ),
   profile_base64: z
     .string()
@@ -71,32 +69,12 @@ interface ProfileArgs {
 
 /** Resolves the profile inputs to Apple's customSettingsValues, or undefined when none given. */
 function customSettings(args: ProfileArgs): Record<string, string> | undefined {
-  const { profile_path: filePath, profile_base64: inline } = args;
-  if (filePath !== undefined && inline !== undefined) {
-    throw new ToolValidationError('Provide either profile_path or profile_base64, not both');
-  }
-  if (filePath !== undefined) {
-    const resolved = expandHome(filePath);
-    let content: Buffer;
-    try {
-      content = readFileSync(resolved);
-    } catch (e) {
-      const reason = e instanceof Error ? e.message : String(e);
-      throw new ToolValidationError(`Cannot read profile_path ${resolved}: ${reason}`);
-    }
-    return {
-      configurationProfile: content.toString('base64'),
-      filename: args.filename ?? basename(resolved),
-    };
-  }
-  if (inline !== undefined) {
-    if (!args.filename) throw new ToolValidationError('filename is required with profile_base64');
-    return { configurationProfile: inline, filename: args.filename };
-  }
-  if (args.filename !== undefined) {
-    throw new ToolValidationError('filename needs profile_path or profile_base64');
-  }
-  return undefined;
+  const file = resolveFileInput(args, {
+    pathKey: 'profile_path',
+    b64Key: 'profile_base64',
+    nameKey: 'filename',
+  });
+  return file && { configurationProfile: file.base64, filename: file.name };
 }
 
 interface CreateArgs extends ProfileArgs {

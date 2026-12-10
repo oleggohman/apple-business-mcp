@@ -15,7 +15,7 @@ function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), { status });
 }
 
-function setup(respond: Responder, opts: { timeoutMs?: number } = {}) {
+function setup(respond: Responder, host = HOST) {
   const calls: Call[] = [];
   const fetchFn = (async (url: string | URL | Request, init?: RequestInit) => {
     const call = { url: String(url), init: init ?? {} };
@@ -27,7 +27,7 @@ function setup(respond: Responder, opts: { timeoutMs?: number } = {}) {
     getToken: vi.fn(async () => `tok${++tokenN}`),
     invalidate: vi.fn(),
   };
-  const client = new ABMClient({ host: HOST, tokens, fetch: fetchFn, ...opts });
+  const client = new ABMClient({ host, tokens, fetch: fetchFn });
   return { client, calls, tokens };
 }
 
@@ -126,6 +126,42 @@ describe('request', () => {
     expect(err).toBeInstanceOf(ABMAPIError);
     expect(err.message).toMatch(/timed out/i);
   });
+
+  it('aborts when the body stalls after the headers arrived', async () => {
+    vi.useFakeTimers();
+    const { client } = setup(
+      (_n, call) =>
+        ({
+          status: 200,
+          text: () =>
+            new Promise<string>((_resolve, reject) => {
+              call.init.signal?.addEventListener('abort', () => reject(new Error('aborted')));
+            }),
+        }) as unknown as Response,
+    );
+    const pending = client.request('GET', '/v1/x').catch((e: unknown) => e);
+    await vi.advanceTimersByTimeAsync(30_001);
+    const err = (await pending) as ABMAPIError;
+    expect(err).toBeInstanceOf(ABMAPIError);
+    expect(err.statusCode).toBe(0);
+    expect(err.message).toMatch(/timed out/i);
+  });
+
+  it('maps a 2xx non-JSON body to ABMAPIError with a truncated text detail', async () => {
+    const { client } = setup(() => new Response('<html>' + 'x'.repeat(2000), { status: 200 }));
+    const err = (await client.request('GET', '/v1/x').catch((e: unknown) => e)) as ABMAPIError;
+    expect(err).toBeInstanceOf(ABMAPIError);
+    expect(err.statusCode).toBe(200);
+    expect(err.message).toMatch(/invalid JSON/);
+    expect((err.details as string).length).toBe(500);
+  });
+
+  it('lets a network failure from fetch propagate unchanged', async () => {
+    const boom = new TypeError('fetch failed');
+    const { client, calls } = setup(() => Promise.reject(boom));
+    await expect(client.request('GET', '/v1/x')).rejects.toBe(boom);
+    expect(calls).toHaveLength(1);
+  });
 });
 
 describe('getPaginated', () => {
@@ -168,6 +204,35 @@ describe('getPaginated', () => {
     );
     expect(await client.getPaginated('/v1/x', {}, 0)).toHaveLength(5);
     expect(calls).toHaveLength(3);
+  });
+
+  it('fails instead of looping when links.next repeats', async () => {
+    const { client, calls } = setup(() => page(['a'], `${HOST}/v1/x?cursor=same`));
+    const err = await client.getPaginated('/v1/x', {}, 0).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ABMAPIError);
+    expect((err as ABMAPIError).message).toMatch(/repeat/i);
+    expect(calls).toHaveLength(2);
+  });
+
+  it('fails when links.next cycles back to the first page', async () => {
+    const { client, calls } = setup((n) =>
+      page(['a'], n % 2 === 1 ? `${HOST}/v1/x?cursor=b` : `${HOST}/v1/x`),
+    );
+    await expect(client.getPaginated('/v1/x', {}, 0)).rejects.toBeInstanceOf(ABMAPIError);
+    expect(calls).toHaveLength(2);
+  });
+
+  it('does not double a path prefix of the configured host on later pages', async () => {
+    const proxy = 'https://proxy.test/abm/';
+    const { client, calls } = setup(
+      (n) => (n === 1 ? page(['1'], 'https://proxy.test/abm/v1/x?cursor=abc') : page(['2'])),
+      proxy,
+    );
+    expect(await client.getPaginated('/v1/x', {}, 0)).toHaveLength(2);
+    expect(calls.map((c) => c.url)).toEqual([
+      'https://proxy.test/abm/v1/x',
+      'https://proxy.test/abm/v1/x?cursor=abc',
+    ]);
   });
 
   it('sends no page-size query param', async () => {

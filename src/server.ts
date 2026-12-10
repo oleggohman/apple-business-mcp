@@ -2,11 +2,12 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { ABMTokenProvider } from './auth.js';
 import { ABMClient } from './client.js';
 import {
-  ABMConfigError,
   loadCredentials,
   loadRuntimeOptions,
+  requireHost,
   type Env,
   type FileReader,
+  type RuntimeOptions,
 } from './config.js';
 import { ALL_TOOLS } from './tools/index.js';
 import { registerTools } from './tools/register.js';
@@ -30,6 +31,19 @@ export interface CreateServerOptions {
   read?: FileReader;
 }
 
+/** Builds the API client for the resolved options; throws ABMConfigError when misconfigured. */
+export function createClient(
+  env: Env,
+  options: RuntimeOptions,
+  fetchFn: typeof fetch = fetch,
+  read?: FileReader,
+): ABMClient {
+  const host = requireHost(options);
+  const credentials = loadCredentials(env, read);
+  const tokens = new ABMTokenProvider({ credentials, scope: options.scope, fetch: fetchFn });
+  return new ABMClient({ host, tokens, fetch: fetchFn });
+}
+
 /**
  * Builds the MCP server. Tools are chosen from env flags and scope at startup;
  * credentials are only loaded lazily, on the first real API call.
@@ -46,11 +60,7 @@ export function createServer(
   // config error, is not cached so a later call can succeed once it is fixed.
   let cached: ABMClient | undefined;
   const clientFactory = (): ABMClient => {
-    if (cached) return cached;
-    if (!options.host) throw new ABMConfigError(options.hostError ?? 'Unresolved API host');
-    const credentials = loadCredentials(env, opts.read);
-    const tokens = new ABMTokenProvider({ credentials, scope: options.scope, fetch: fetchFn });
-    cached = new ABMClient({ host: options.host, tokens, fetch: fetchFn });
+    cached ??= createClient(env, options, fetchFn, opts.read);
     return cached;
   };
 
