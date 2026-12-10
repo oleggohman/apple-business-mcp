@@ -192,9 +192,9 @@ Writes (kind):
 **Files:**
 - Create: `src/tools/write/mdmCommands.ts`, `test/tools/write-mdm-commands.test.ts`
 
-- [ ] write tests: body shape; ≤100 targets; per-type param validation; each destructive command type (ERASE_DEVICE, CLEAR_PASSCODE, SET_FIRMWARE_PASSWORD, SET_RECOVERY_LOCK, DEVICE_LOCK, ENABLE_LOST_MODE, ROTATE_FILE_VAULT_KEY) follows the gating table; non-destructive types (DISABLE_LOST_MODE, PLAY_LOST_MODE_SOUND) execute with writes on; passwords redacted in dry_run
-- [ ] implement `execute_mdm_command`
-- [ ] run tests - must pass before next task
+- [x] write tests: body shape; ≤100 targets; per-type param validation; each destructive command type (ERASE_DEVICE, CLEAR_PASSCODE, SET_FIRMWARE_PASSWORD, SET_RECOVERY_LOCK, DEVICE_LOCK, ENABLE_LOST_MODE, ROTATE_FILE_VAULT_KEY) follows the gating table; non-destructive types (DISABLE_LOST_MODE, PLAY_LOST_MODE_SOUND) execute with writes on; passwords redacted in dry_run
+- [x] implement `execute_mdm_command`
+- [x] run tests - must pass before next task
 
 ### Task 12: Write — blueprints and blueprint linkages
 **Files:**
