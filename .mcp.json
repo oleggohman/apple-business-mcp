@@ -1,0 +1,16 @@
+{
+  "mcpServers": {
+    "apple-business": {
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/dist/index.js"],
+      "env": {
+        "ABM_CLIENT_ID": "${user_config.client_id}",
+        "ABM_KEY_ID": "${user_config.key_id}",
+        "ABM_PRIVATE_KEY_PATH": "${user_config.private_key_path}",
+        "ABM_SCOPE": "${user_config.scope}",
+        "ABM_ALLOW_WRITES": "${user_config.allow_writes}",
+        "ABM_ALLOW_DESTRUCTIVE": "${user_config.allow_destructive}"
+      }
+    }
+  }
+}

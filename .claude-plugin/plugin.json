@@ -1,0 +1,49 @@
+{
+  "name": "apple-business",
+  "version": "2.0.0",
+  "description": "MCP server for the Apple Business Manager / Apple School Manager API: read tools by default, guarded write tools you must opt into",
+  "author": {
+    "name": "oleggohman"
+  },
+  "homepage": "https://github.com/oleggohman/apple-business-mcp",
+  "repository": "https://github.com/oleggohman/apple-business-mcp",
+  "license": "MIT",
+  "userConfig": {
+    "client_id": {
+      "type": "string",
+      "title": "Client ID",
+      "description": "API client id from Apple Business Manager (Settings, API)",
+      "required": true
+    },
+    "key_id": {
+      "type": "string",
+      "title": "Key ID",
+      "description": "Key id of the API key",
+      "required": true
+    },
+    "private_key_path": {
+      "type": "string",
+      "title": "Private key path",
+      "description": "Absolute path to the .pem/.p8 private key file of the API key",
+      "required": true
+    },
+    "scope": {
+      "type": "string",
+      "title": "Scope",
+      "description": "business.api (Apple Business Manager) or school.api (Apple School Manager)",
+      "default": "business.api"
+    },
+    "allow_writes": {
+      "type": "string",
+      "title": "Allow writes",
+      "description": "Set to true to register the write tools. Leave false for read-only use.",
+      "default": "false"
+    },
+    "allow_destructive": {
+      "type": "string",
+      "title": "Allow destructive operations",
+      "description": "Set to true to also register destructive operations (needs Allow writes). Leave false unless required.",
+      "default": "false"
+    }
+  }
+}

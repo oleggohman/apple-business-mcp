@@ -2,6 +2,7 @@
 
 ## 2.0.0 - 2026-12-10
 
+- Installable as a Claude Code plugin (`apple-business`, marketplace `oleggohman/cc-things`). `npm run build` now bundles `src/index.ts` with esbuild into one self-contained `dist/index.js`, which is committed; `npm run check:dist` fails when it is stale. Writes stay off unless enabled in the plugin settings.
 - Rewrite in TypeScript (ESM, Node 20+), published as `abm-mcp` and run with `npx` over stdio. Based on [o-sokhan/abm-mcp](https://github.com/o-sokhan/abm-mcp).
 - All 34 read tools of the Python version keep their names and output keys.
 - New reads (Apple Business API 2.9): `get_device_activation_lock_status`, `get_mdm_command_execution`, `list_webhooks`, `get_webhook`, `list_webhook_deliveries`. Filters added to `list_org_devices` and `list_mdm_enrolled_devices`.

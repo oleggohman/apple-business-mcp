@@ -14,6 +14,28 @@ Requires Node.js 20 or newer. Run it over stdio with `npx`:
 npx -y abm-mcp
 ```
 
+## Install as Claude Code plugin
+
+The plugin ships a self-contained bundle (`dist/index.js`), so it needs only Node.js 20 or newer and no `npm install`.
+
+```
+/plugin marketplace add oleggohman/cc-things
+/plugin install apple-business@oleggohman-cc-things
+```
+
+Claude Code asks for these settings when you enable the plugin:
+
+| Field               | Required | Description                                                      |
+| ------------------- | -------- | ---------------------------------------------------------------- |
+| `client_id`         | yes      | API client id from Apple Business Manager                        |
+| `key_id`            | yes      | Key id of the API key                                            |
+| `private_key_path`  | yes      | Absolute path to the `.pem` / `.p8` private key file             |
+| `scope`             | no       | `business.api` (default) or `school.api`                         |
+| `allow_writes`      | no       | `false` by default; `true` registers the write tools             |
+| `allow_destructive` | no       | `false` by default; `true` also registers destructive operations |
+
+Writes are off by default: the plugin starts read-only, and destructive operations additionally need `confirm: true` on each call (see the safety model).
+
 ## Configuration
 
 | Variable                | Required | Description                                                                                                                                                    |
@@ -141,7 +163,8 @@ npm install
 npm test            # vitest, no live Apple calls
 npm run lint
 npm run typecheck
-npm run build
+npm run build       # bundles dist/index.js (committed)
+npm run check:dist  # fails when the committed bundle is stale
 npx prettier --check .
 ```
 
