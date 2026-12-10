@@ -176,9 +176,9 @@ Writes (kind):
 **Files:**
 - Create: `src/tools/read/webhooks.ts`, `test/tools/read-webhooks.test.ts`
 
-- [ ] write tests for list_webhooks, get_webhook, list_webhook_deliveries (delivery_state + created date filters, include)
-- [ ] implement (business scope only); test that webhook tools are absent under school scope
-- [ ] run tests - must pass before next task
+- [x] write tests for list_webhooks, get_webhook, list_webhook_deliveries (delivery_state + created date filters, include)
+- [x] implement (business scope only); test that webhook tools are absent under school scope
+- [x] run tests - must pass before next task
 
 ### Task 10: Write — device activities
 **Files:**
