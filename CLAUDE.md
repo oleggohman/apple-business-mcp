@@ -12,20 +12,37 @@ TypeScript MCP server for the Apple Business / School Manager API (package `abm-
 
 ## Architecture
 
-`config` (env to typed config) then `auth` (assertion and token cache), `client` (HTTP, pagination, errors), `tools/*` (declarative defs), `server` (registration), `index` (stdio bin).
+`config` (env to typed config) then `auth` (assertion and token cache), `http` (`fetchWithTimeout`, `parseDetails` shared by auth and client), `client` (HTTP, pagination, errors), `tools/*` (declarative defs), `server` (registration), `index` (stdio bin).
 
 - Token POST goes to `https://account.apple.com/auth/oauth2/token`, but the JWT `aud` must be `https://account.apple.com/auth/oauth2/v2/token`.
-- `loadRuntimeOptions` never throws; `loadCredentials` is lazy and throws `ABMConfigError`.
+- `loadRuntimeOptions` throws `ABMConfigError` only for an unknown `ABM_SCOPE`; an unreadable `ABM_ENV_FILE` goes into `envFileError`. `loadCredentials` is lazy and throws `ABMConfigError`.
 
 ## ToolDef pattern
 
-Each tool is a `ToolDef` (`src/tools/types.ts`): `name`, `description`, `kind` (`read`, `write`, `destructive`), `scopes`, zod `inputSchema`, plus `handler` (reads) or `buildRequest` (writes). Mixed tools set `isDestructive(args)`. `registerTools` adds `dry_run` and `confirm`, validates input and maps errors, so tool files hold only endpoint specifics. Reuse helpers in `src/tools/read/filters.ts` and `src/tools/read/helpers.ts`. Tool names are snake_case and must stay identical to the Python version for the ported reads.
+Each tool is a `ToolDef` (`src/tools/types.ts`), a discriminated union on `kind`: `name`, `description`, `scopes`, zod `inputSchema`, plus `handler` (reads) or `buildRequest` (writes). Destructive tools and tools with `isDestructive(args)` (mixed writes) also need `describeEffect`. Derive the args type with `z.infer<typeof schema>`, no hand-written Args interfaces or casts. Tool files hold only endpoint specifics; reuse helpers in `src/tools/read/filters.ts` and `src/tools/read/helpers.ts`. Tool names are snake_case and must stay identical to the Python version for the ported reads.
+
+- `registerTools` uses the low-level `tools/list` and `tools/call` handlers, not `McpServer.registerTool`, so every failure uses one JSON error format.
+- `inputSchema` must be a plain `z.object`. Arguments are strict: unknown keys and non-boolean `dry_run` / `confirm` give `validation_error`.
+- `dry_run` / `confirm` are injected into the public schema and stripped before callbacks run.
+- Cross-field checks live in `buildRequest` and throw `ToolValidationError`.
+- Scope-specific variants are one `ToolDef` per scope with the same name (e.g. `create_device_activity`).
+- File arguments go through `resolveFileInput` (`src/tools/write/fileInput.ts`).
+- The API client is built by `createClient` in `src/server.ts` via `requireHost`.
 
 ## Gating
 
 - Writes registered only with `ABM_ALLOW_WRITES`; destructive ones also need `ABM_ALLOW_DESTRUCTIVE` plus `confirm: true` per call; `dry_run` always previews without HTTP or auth. ALLOW_* flags come from the process env only.
-- Tool counts: business 39 / 63 / 67 (reads / writes / destructive), school 10 / 11 / 11. `test/acceptance.test.ts` guards this; update it when adding tools.
+- Tool counts are cumulative: business 39 / 63 / 67 and school 10 / 11 / 11 = reads only / + `ABM_ALLOW_WRITES` / + `ABM_ALLOW_DESTRUCTIVE`. `test/acceptance.test.ts` guards this; update it when adding tools.
 - Redact secrets in previews via `src/redact.ts`.
+
+## Gotchas
+
+- `src/index.ts` starts stdio on import; import `NAME` / `VERSION` from `src/server.ts` instead.
+- An unknown `ABM_SCOPE` (not `business.api` / `school.api`) makes `createServer` throw `ABMConfigError`; `index.ts` exits non-zero.
+- `scripts/live-smoke.ts` runs `main()` only when executed directly.
+- Timeouts go through `fetchWithTimeout` in `src/http.ts` (`AbortController` + `setTimeout`, test with fake timers).
+- `tsconfig.build.json` builds `src` only; `tsconfig.json` typechecks tests and scripts.
+- `test/tools/read-devices.test.ts` and `test/tools/enum-doc-sync.test.ts` parse `docs/apple-api-reference.md`.
 
 ## Commands
 
