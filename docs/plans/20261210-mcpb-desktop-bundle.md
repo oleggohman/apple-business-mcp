@@ -99,9 +99,9 @@
 - [x] run tests - must pass before task 3
 
 ### Task 3: Verify acceptance criteria
-- [ ] `npm run pack:mcpb` writes `dist/abm-mcp-<version>.mcpb`; `npx mcpb info` on it shows the expected files and size
-- [ ] `git status` shows no tracked .mcpb artifact
-- [ ] full check: `npm test && npm run lint && npm run typecheck && npm run build && npx prettier --check . && npm run check:dist`
+- [x] `npm run pack:mcpb` writes `dist/abm-mcp-<version>.mcpb`; `npx mcpb info` on it shows the expected files and size
+- [x] `git status` shows no tracked .mcpb artifact
+- [x] full check: `npm test && npm run lint && npm run typecheck && npm run build && npx prettier --check . && npm run check:dist`
 
 ### Task 4: [Final] Update documentation
 - [ ] README: new "Install in Claude Desktop (.mcpb)" section next to "Install as Claude Code plugin" (run `npm run pack:mcpb`, Settings > Extensions, drag in, fill the form, writes stay off unless toggled; reuse the settings table); rename the existing `### Claude Desktop` to "Claude Desktop (manual JSON config)"
