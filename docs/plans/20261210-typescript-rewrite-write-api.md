@@ -132,9 +132,9 @@ Writes (kind):
 **Files:**
 - Create: `src/client.ts`, `src/errors.ts`, `test/client.test.ts`
 
-- [ ] write tests: GET with query encoding of `filter[x]` keys; POST/PATCH/DELETE with JSON body; DELETE with body (linkage removal); 204 → `{}`; 404/4xx/5xx → ABMAPIError with parsed or truncated body; 401 retry-once with fresh token; pagination follows `links.next`, a `links.next` on another host is relativized to the configured host and the token is never sent to a foreign origin, stops at limit, limit 0 = all; no page-size query param sent; timeout aborts after 30 s (fake timers)
-- [ ] implement `ABMClient.request`, `getPaginated`
-- [ ] run tests - must pass before next task
+- [x] write tests: GET with query encoding of `filter[x]` keys; POST/PATCH/DELETE with JSON body; DELETE with body (linkage removal); 204 → `{}`; 404/4xx/5xx → ABMAPIError with parsed or truncated body; 401 retry-once with fresh token; pagination follows `links.next`, a `links.next` on another host is relativized to the configured host and the token is never sent to a foreign origin, stops at limit, limit 0 = all; no page-size query param sent; timeout aborts after 30 s (fake timers)
+- [x] implement `ABMClient.request`, `getPaginated`
+- [x] run tests - must pass before next task
 
 ### Task 5: Tool framework and guards
 **Files:**
