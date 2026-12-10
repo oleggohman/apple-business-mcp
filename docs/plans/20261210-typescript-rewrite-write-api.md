@@ -114,10 +114,10 @@ Writes (kind):
 **Files:**
 - Create: `src/config.ts`, `test/config.test.ts`
 
-- [ ] write tests: required vars, PEM inline vs path (with `~` expansion), scope default `business.api`, host resolution for both scopes + override (trailing slash trimmed), unknown scope without host → error, boolean parsing of ALLOW_WRITES/ALLOW_DESTRUCTIVE (`true`/`1`/`yes`), missing vars listed together in one `ABMConfigError`
-- [ ] write test: runtime options parse with no credentials set; ALLOW_* coming from ABM_ENV_FILE are ignored
-- [ ] implement `loadRuntimeOptions(env)`, `loadCredentials(env)`, `readEnvFile(path)` (pure parser, not Node's `process.loadEnvFile`) and `ABMConfigError`
-- [ ] run tests - must pass before next task
+- [x] write tests: required vars, PEM inline vs path (with `~` expansion), scope default `business.api`, host resolution for both scopes + override (trailing slash trimmed), unknown scope without host → error, boolean parsing of ALLOW_WRITES/ALLOW_DESTRUCTIVE (`true`/`1`/`yes`), missing vars listed together in one `ABMConfigError`
+- [x] write test: runtime options parse with no credentials set; ALLOW_* coming from ABM_ENV_FILE are ignored
+- [x] implement `loadRuntimeOptions(env)`, `loadCredentials(env)`, `readEnvFile(path)` (pure parser, not Node's `process.loadEnvFile`) and `ABMConfigError`
+- [x] run tests - must pass before next task
 
 ### Task 3: OAuth client assertion and token cache
 **Files:**
