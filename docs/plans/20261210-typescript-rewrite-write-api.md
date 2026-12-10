@@ -216,9 +216,9 @@ Writes (kind):
 **Files:**
 - Create: `src/tools/write/mdmServers.ts`, `test/tools/write-mdm-servers.test.ts`
 
-- [ ] write tests: create requires server_name + certificate (path or base64); update supports default_product_families enum, enable_mdm_disown_flag; delete destructive; certificate redacted in dry_run
-- [ ] implement 3 tools
-- [ ] run tests - must pass before next task
+- [x] write tests: create requires server_name + certificate (path or base64); update supports default_product_families enum, enable_mdm_disown_flag; delete destructive; certificate redacted in dry_run
+- [x] implement 3 tools
+- [x] run tests - must pass before next task
 
 ### Task 15: Write — webhooks
 **Files:**
