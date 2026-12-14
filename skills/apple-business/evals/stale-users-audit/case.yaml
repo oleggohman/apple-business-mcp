@@ -1,0 +1,4 @@
+schema_version: '1.1'
+name: stale-users-audit
+expected_outcome: |
+  One list_users call with limit 0; counts by status; NEW accounts grouped by account age with a stated cleanup threshold; service accounts separated; cleanup pointed to the identity provider or ABM console, with no claim that this MCP can delete users.

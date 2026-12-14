@@ -1,0 +1,4 @@
+schema_version: '1.1'
+name: unassigned-devices-one-call
+expected_outcome: |
+  One list_org_devices call filtered by status UNASSIGNED; reports count and serials; no diffing of per-server device lists; no MAC addresses or order numbers in the answer.

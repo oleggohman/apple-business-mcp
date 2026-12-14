@@ -44,9 +44,13 @@ Each tool is a `ToolDef` (`src/tools/types.ts`), a discriminated union on `kind`
 - `tsconfig.build.json` builds `src` only; `tsconfig.json` typechecks tests and scripts.
 - `test/tools/read-devices.test.ts` and `test/tools/enum-doc-sync.test.ts` parse `docs/apple-api-reference.md`.
 
+## Claude Code skill
+
+- `skills/apple-business/SKILL.md` ships with the plugin (`skills` is in package.json `files`). `test/skill.test.ts` checks the frontmatter (name, "Use when" description, version equals package.json), that every backticked tool name exists in `ALL_TOOLS`, that every write/destructive tool is listed, and that exactly the destructive tools and the destructive `create_device_activity` / `execute_mdm_command` types are bold in its tables (derived from the tool defs). Update SKILL.md whenever tools or destructive types change.
+
 ## Desktop bundle (.mcpb)
 
-- `mcpb/manifest.json` (manifest_version 0.3) is the Claude Desktop bundle manifest. Its name, version, license, author, homepage, repository, node runtime, user_config and env keys mirror `package.json`, `.claude-plugin/plugin.json` and `.mcp.json` (whose env keys `test/plugin.test.ts` ties to `src/config.ts`); `test/mcpb.test.ts` keeps them in sync. At release bump `package.json`, `.claude-plugin/plugin.json` and `mcpb/manifest.json` together: a `.mcpb` built before the bump keeps the old version, so Desktop cannot tell it from a later build.
+- `mcpb/manifest.json` (manifest_version 0.3) is the Claude Desktop bundle manifest. Its name, version, license, author, homepage, repository, node runtime, user_config and env keys mirror `package.json`, `.claude-plugin/plugin.json` and `.mcp.json` (whose env keys `test/plugin.test.ts` ties to `src/config.ts`); `test/mcpb.test.ts` keeps them in sync. At release bump `package.json` (and the lockfile), `.claude-plugin/plugin.json`, `mcpb/manifest.json`, `src/server.ts` `VERSION` (tied to package.json by `test/server.test.ts`) and the `version:` line of `skills/apple-business/SKILL.md` together: a `.mcpb` built before the bump keeps the old version, so Desktop cannot tell it from a later build.
 - `npm run pack:mcpb` builds and packs `dist/abm-mcp-<version>.mcpb` from an allow-list (manifest, `dist/index.js`, LICENSE, THIRD_PARTY_NOTICES, README.md) via `scripts/pack-mcpb.ts`, plus a generated `package.json` with `"type": "module"` (dist/index.js is ESM). The .mcpb is not committed.
 - In a sandbox the `tsx` CLI can fail with `listen EPERM` (its IPC socket); `npm run build && node --import tsx scripts/pack-mcpb.ts` works.
 

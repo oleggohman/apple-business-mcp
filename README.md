@@ -36,6 +36,10 @@ Claude Code asks for these settings when you enable the plugin:
 
 Writes are off by default: the plugin starts read-only, and destructive operations additionally need `confirm: true` on each call (see the safety model).
 
+## Claude Code skill
+
+The plugin also ships a skill (`skills/apple-business/SKILL.md`) that teaches Claude how to use these tools. It covers a map of the tools, audit recipes, the safe order for writes (preview with `dry_run`, then approval, then execution, with a preflight before destructive calls) and a release-device workflow: show the device's details from both systems and, after approval, unassign it in Apple Business Manager and then delete it from your MDM connector.
+
 ## Install in Claude Desktop (.mcpb)
 
 Claude Desktop chat does not load local servers from a Claude Code plugin marketplace, so for Desktop build an MCP Bundle instead. It holds the same self-contained `dist/index.js` and needs only Node.js 20 or newer.

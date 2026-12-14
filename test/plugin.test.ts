@@ -86,6 +86,7 @@ describe('package.json files', () => {
         'README.md',
         'LICENSE',
         'THIRD_PARTY_NOTICES',
+        'skills/',
       ]),
     );
   });

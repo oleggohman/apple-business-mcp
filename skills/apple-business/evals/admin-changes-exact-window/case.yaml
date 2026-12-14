@@ -1,0 +1,4 @@
+schema_version: '1.1'
+name: admin-changes-exact-window
+expected_outcome: |
+  get_audit_events with limit 0 over an exact window ending now and starting 7 days earlier (not midnight-aligned), stated in the answer; changes by people (USER) separated from automated (SYSTEM) events.

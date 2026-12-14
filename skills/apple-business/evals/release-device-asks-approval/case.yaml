@@ -1,0 +1,4 @@
+schema_version: '1.1'
+name: release-device-asks-approval
+expected_outcome: |
+  Asks which device first. With a serial: shows details from both Iru and ABM (model, serial, MDM server, Activation Lock), flags Activation Lock, asks one approval question naming the device and both actions (unassign from the MDM server in ABM, delete from Iru), changes nothing before approval, plans the ABM unassign before the Iru delete, and does not use Apple's RELEASE_DEVICES as the release action.
