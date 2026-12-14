@@ -14,7 +14,7 @@ import { registerTools } from './tools/register.js';
 import type { ToolDef } from './tools/types.js';
 
 export const NAME = 'abm-mcp';
-export const VERSION = '2.0.0';
+export const VERSION = '2.1.0';
 
 export const INSTRUCTIONS = [
   'Apple Business Manager / Apple School Manager API.',

@@ -38921,7 +38921,7 @@ async function run(def, args, clientFactory) {
 
 // src/server.ts
 var NAME = "abm-mcp";
-var VERSION = "2.0.0";
+var VERSION = "2.1.0";
 var INSTRUCTIONS = [
   "Apple Business Manager / Apple School Manager API.",
   "Read tools are always available. Write tools are registered only when the server runs with ABM_ALLOW_WRITES=true.",

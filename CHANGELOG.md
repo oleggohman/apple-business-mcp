@@ -1,8 +1,10 @@
 # Changelog
 
-## Unreleased
+## 2.1.0 - 2026-12-14
 
 - Claude Desktop bundle: `npm run pack:mcpb` writes `dist/abm-mcp-<version>.mcpb` (manifest in `mcpb/manifest.json`), installable from Settings > Extensions with a credentials form. Writes stay off unless enabled in the form.
+- Bundled Claude Code skill (`skills/apple-business/SKILL.md`, shipped with the plugin): tool map, audits, write-safety order including the destructive preflight, and a release-device workflow that shows the device's details from both systems and, after approval, unassigns it in Apple Business Manager and then deletes it from the MDM connector.
+- fix(deps): `tmp` overridden to ^0.2.6 (CVE-2026-44705, dev dependency).
 
 ## 2.0.0 - 2026-12-10
 

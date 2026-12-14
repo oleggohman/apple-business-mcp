@@ -4,8 +4,9 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { ABMConfigError, type Env } from '../src/config.js';
-import { createServer } from '../src/server.js';
+import { createServer, VERSION } from '../src/server.js';
 import type { ToolDef } from '../src/tools/types.js';
+import { pkg } from './helpers/manifests.js';
 
 const readTool: ToolDef = {
   name: 'get_thing',
@@ -66,6 +67,12 @@ async function connectServer(
 const open: (() => Promise<void>)[] = [];
 afterEach(async () => {
   await Promise.all(open.splice(0).map((close) => close()));
+});
+
+describe('VERSION', () => {
+  it('equals the package.json version', () => {
+    expect(VERSION).toBe(pkg.version);
+  });
 });
 
 describe('createServer', () => {

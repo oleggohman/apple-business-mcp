@@ -2,7 +2,7 @@
   "manifest_version": "0.3",
   "name": "abm-mcp",
   "display_name": "Apple Business Manager",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Apple Business Manager / Apple School Manager API: read tools by default, guarded write tools you must opt into",
   "author": {
     "name": "oleggohman"
